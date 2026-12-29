@@ -11,7 +11,7 @@ class NotesService: NotesServiceProtocol {
         // Later, this will be AI-generated based on conversation.
         
         var summary = "## \(lesson.title) - 授業ノート\n\n"
-        summary += "### 概要\n\"(lesson.description ?? \"この単元の概要はまだありません。\")\n\n"
+        summary += "### 概要\n\(lesson.lessonDescription ?? "この単元の概要はまだありません。")\n\n"
         
         summary += "### 主要な公式・情報\n"
         // This part would ideally come from a structured data source for the lesson

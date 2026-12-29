@@ -5,7 +5,7 @@ class GeminiService: AIServiceProtocol {
     private let modelName: String
     private let baseURL: String
 
-    init(apiKey: String, modelName: String = "gemini-pro", baseURL: String = "https://generativelanguage.googleapis.com/v1beta/models/") {
+    init(apiKey: String, modelName: String, baseURL: String = "https://generativelanguage.googleapis.com/v1beta/models/") {
         self.apiKey = apiKey
         self.modelName = modelName
         self.baseURL = baseURL
@@ -70,7 +70,7 @@ class GeminiService: AIServiceProtocol {
     
     // --- Actual Gemini API Call ---
     func generateText(requestBody: [String: Any]) async throws -> String {
-        guard let url = URL(string: "\(baseURL)\(modelName):generateContent?key=\(apiKey)") else {
+        guard let url = URL(string: "\(baseURL)\(modelName):generateContent") else {
             throw APIError.invalidURL
         }
         
@@ -79,12 +79,14 @@ class GeminiService: AIServiceProtocol {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        request.timeoutInterval = 30
         request.httpBody = jsonData
         
         let (data, response) = try await URLSession.shared.data(for: request)
         
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            throw APIError.invalidResponse(String(data: data, encoding: .utf8) ?? "Unknown error")
+            throw APIError.invalidResponse("HTTP request failed")
         }
         
         // Parse the JSON response

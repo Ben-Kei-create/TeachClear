@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SwiftData // Import SwiftData
 
 // MARK: - PhysicsLesson
@@ -8,6 +9,16 @@ struct PhysicsLesson: Identifiable, Codable, Hashable {
     let title: String
     let lessonDescription: String? // Renamed from 'description' to avoid SwiftData conflicts
     let initialPrompt: String // Initial prompt for the AI
+}
+
+// Preserve the original result-ID mapping for existing stored results.
+enum LessonIdentity {
+    static func resultID(for id: String) -> UUID {
+        if let uuid = UUID(uuidString: id) { return uuid }
+        let b = Array(SHA256.hash(data: Data(id.utf8)).prefix(16))
+        return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                           b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
+    }
 }
 
 // MARK: - PhysicsUnit

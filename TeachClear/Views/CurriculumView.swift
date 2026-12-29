@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 struct CurriculumView: View {
     @StateObject private var viewModel = CurriculumViewModel()
@@ -14,7 +15,7 @@ struct CurriculumView: View {
                 } else {
                     ForEach(viewModel.domains.indices, id: \.self) { domainIndex in
                         let domain = viewModel.domains[domainIndex]
-                        let isDomainUnlocked = domainIndex == 0 // Only first domain is unlocked
+                        let isDomainUnlocked = true // Only first domain is unlocked
                         
                         NavigationLink(destination: UnitListView(domain: domain, isParentUnlocked: isDomainUnlocked)) {
                             HStack {
@@ -47,7 +48,7 @@ struct UnitListView: View { // New View for Units
         List {
             ForEach(domain.units.indices, id: \.self) { unitIndex in
                 let unit = domain.units[unitIndex]
-                let isUnitUnlocked = isParentUnlocked && unitIndex == 0 // Only first unit in unlocked domain is unlocked
+                let isUnitUnlocked = isParentUnlocked // Only first unit in unlocked domain is unlocked
                 
                 NavigationLink(destination: LessonListView(unit: unit, isParentUnlocked: isUnitUnlocked)) {
                     VStack(alignment: .leading) {
@@ -64,20 +65,21 @@ struct UnitListView: View { // New View for Units
 }
 
 struct LessonListView: View { // New View for Lessons
+    @Query private var storedLessons: [LessonData]
     let unit: PhysicsUnit
     let isParentUnlocked: Bool // Passed from parent
 
     var body: some View {
         List {
             ForEach(unit.lessons) { lesson in // Changed to iterate directly over lessons
-                let isLessonUnlocked = isParentUnlocked && unit.lessons.first?.id == lesson.id // Only first lesson in unlocked unit is unlocked
+                let isLessonUnlocked = isParentUnlocked // Only first lesson in unlocked unit is unlocked
                 
-                NavigationLink(destination: LessonDetailView(lesson: LessonData(id: UUID(), name: lesson.title, progress: 0.0, isCompleted: false, physicsLesson: lesson, lastStudied: nil, reviewLevel: 0, nextReviewDate: nil))) {
+                NavigationLink(destination: LessonDetailView(lesson: storedLessons.first { $0.physicsLesson.id == lesson.id } ?? LessonData(id: LessonIdentity.resultID(for: lesson.id), name: lesson.title, progress: 0.0, isCompleted: false, physicsLesson: lesson, lastStudied: nil, reviewLevel: 0, nextReviewDate: nil))) {
                     VStack(alignment: .leading) {
                         Text(lesson.title)
                             .font(.headline)
                             .foregroundColor(isLessonUnlocked ? .primary : .secondary) // Gray out text
-                        if let description = lesson.description {
+                        if let description = lesson.lessonDescription {
                             Text(description)
                                 .font(.subheadline)
                                 .foregroundColor(isLessonUnlocked ? .secondary : Color.secondary.opacity(0.5)) // Gray out description

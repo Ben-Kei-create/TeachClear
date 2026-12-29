@@ -40,7 +40,7 @@ class SwiftDataPersistenceService: PersistenceServiceProtocol {
 
     func loadLessonResult(for lessonId: String) async -> LessonResult? { // lessonId is String now
         // Convert String to UUID for predicate
-        guard let uuid = UUID(uuidString: lessonId) else { return nil }
+        let uuid = LessonIdentity.resultID(for: lessonId)
         let predicate = #Predicate<LessonResult> { lessonResult in
             lessonResult.id == uuid
         }

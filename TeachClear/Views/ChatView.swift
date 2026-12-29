@@ -1,15 +1,42 @@
 
 import SwiftUI
+import SwiftData
 
 struct ChatView: View {
-    @StateObject private var viewModel: ChatViewModel
+    let lesson: LessonData
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("teachclear.selectedTeacher") private var selectedTeacher = Teacher.friendly.rawValue
+    @State private var viewModel: ChatViewModel?
 
-    init(lesson: LessonData) {
-        _viewModel = StateObject(wrappedValue: ChatViewModel(topic: lesson.physicsLesson, teacher: .friendly, modelContext: <#ModelContext#>))
+    var body: some View {
+        Group {
+            if let viewModel {
+                ChatContentView(viewModel: viewModel)
+            } else {
+                ProgressView("読み込み中...")
+            }
+        }
+        .task(id: lesson.physicsLesson.id) {
+            guard viewModel?.topic.id != lesson.physicsLesson.id else { return }
+            let model = await ChatViewModel(
+                topic: lesson.physicsLesson,
+                teacher: Teacher(rawValue: selectedTeacher) ?? .friendly,
+                modelContext: modelContext)
+            guard !Task.isCancelled else { return }
+            viewModel = model
+        }
     }
+}
+
+struct ChatContentView: View {
+    @ObservedObject var viewModel: ChatViewModel
 
     var body: some View {
         VStack {
+            if viewModel.isOfflinePractice {
+                Label("端末内の練習教材（AI通信なし）", systemImage: "book")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             ScrollView {
                 ScrollViewReader { proxy in
                     VStack(spacing: 12) {
@@ -73,7 +100,7 @@ struct ChatView: View {
                     .foregroundColor(viewModel.sessionCorrectRate >= 0.8 ? .green : .red) // Color based on rate
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(destination: NotesView(lesson: lesson.physicsLesson, conversationHistory: viewModel.messages)) {
+                NavigationLink(destination: NotesView(lesson: viewModel.topic, conversationHistory: viewModel.messages)) {
                     Image(systemName: "book.closed.fill")
                 }
             }
@@ -165,7 +192,7 @@ struct ChatInputView: View {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.largeTitle)
             }
-            .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(viewModel.isAITyping || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding()
         .background(.thinMaterial)
@@ -175,7 +202,8 @@ struct ChatInputView: View {
 struct ChatView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationView {
-            ChatView(lesson: MockData.initialLessons[0]) // Changed to initialLessons
+            ChatView(lesson: MockData.initialLessons[0])
         }
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self], inMemory: true)
     }
 }

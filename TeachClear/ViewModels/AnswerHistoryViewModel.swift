@@ -46,6 +46,6 @@ class AnswerHistoryViewModel: ObservableObject {
     
     func lessonName(for result: LessonResult) -> String {
         // Find the corresponding PhysicsLesson title using result.id (which is physicsLesson.id)
-        return allLessons.first(where: { $0.physicsLesson.id == result.id.uuidString })?.physicsLesson.title ?? "不明なレッスン"
+        return allLessons.first(where: { LessonIdentity.resultID(for: $0.physicsLesson.id) == result.id })?.physicsLesson.title ?? "不明なレッスン"
     }
 }

@@ -33,7 +33,7 @@ class ProgressViewModel: ObservableObject {
         isLoading = true
         Task {
             do {
-                let domains = try await curriculumDataLoader.loadCurriculum()
+                _ = try await curriculumDataLoader.loadCurriculum()
                 // Fetch all LessonData from SwiftData
                 let loadedLessons = try modelContext.fetch(FetchDescriptor<LessonData>())
                 
@@ -52,7 +52,8 @@ class ProgressViewModel: ObservableObject {
                 self.lessonSummaries = loadedLessons.map { lesson in
                     var correctnessScore: Float? = nil
                     // Convert String ID to UUID outside of predicate
-                    if let lessonUUID = UUID(uuidString: lesson.physicsLesson.id) {
+                    do {
+                        let lessonUUID = LessonIdentity.resultID(for: lesson.physicsLesson.id)
                         let predicate = #Predicate<LessonResult> { lessonResult in
                             lessonResult.id == lessonUUID
                         }

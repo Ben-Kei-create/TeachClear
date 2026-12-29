@@ -8,17 +8,17 @@
         "id": "force",
         "title": "力",
         "lessons": [
-          { "id": "force_composition", "title": "力の合成・分解", "description": "複数の力を一つにまとめる方法を学びます。", "initialPrompt": "力の合成・分解について学びましょう。" },
-          { "id": "force_balance", "title": "力のつり合い", "description": "物体が静止または等速運動する条件を学びます。", "initialPrompt": "力のつり合いについて学びましょう。" },
-          { "id": "action_reaction", "title": "作用・反作用の法則", "description": "力が常にペアで働くことを理解します。", "initialPrompt": "作用・反作用の法則について学びましょう。" }
+          { "id": "force_composition", "title": "力の合成・分解", "lessonDescription": "複数の力を一つにまとめる方法を学びます。", "initialPrompt": "力の合成・分解について学びましょう。" },
+          { "id": "force_balance", "title": "力のつり合い", "lessonDescription": "物体が静止または等速運動する条件を学びます。", "initialPrompt": "力のつり合いについて学びましょう。" },
+          { "id": "action_reaction", "title": "作用・反作用の法則", "lessonDescription": "力が常にペアで働くことを理解します。", "initialPrompt": "作用・反作用の法則について学びましょう。" }
         ]
       },
       {
         "id": "motion",
         "title": "運動",
         "lessons": [
-          { "id": "displacement_velocity_acceleration", "title": "変位と速度と加速度", "description": "運動を記述する基本的な物理量を学びます。", "initialPrompt": "変位と速度と加速度について学びましょう。" },
-          { "id": "free_fall", "title": "落体の運動", "description": "重力のみを受ける物体の運動を解析します。", "initialPrompt": "落体の運動について学びましょう。" }
+          { "id": "displacement_velocity_acceleration", "title": "変位と速度と加速度", "lessonDescription": "運動を記述する基本的な物理量を学びます。", "initialPrompt": "変位と速度と加速度について学びましょう。" },
+          { "id": "free_fall", "title": "落体の運動", "lessonDescription": "重力のみを受ける物体の運動を解析します。", "initialPrompt": "落体の運動について学びましょう。" }
         ]
       }
     ]

@@ -43,13 +43,12 @@ class HomeViewModel: ObservableObject {
                     for unit in domain.units {
                         for physicsLesson in unit.lessons {
                             // Check if LessonData already exists in SwiftData
-                            let predicate = #Predicate<LessonData> { $0.physicsLesson.id == physicsLesson.id }
-                            if let existingLessonData = (try? modelContext.fetch(FetchDescriptor(predicate: predicate)))?.first {
+                            if let existingLessonData = try modelContext.fetch(FetchDescriptor<LessonData>()).first(where: { $0.physicsLesson.id == physicsLesson.id }) {
                                 loadedLessons.append(existingLessonData)
                             } else {
                                 // Create new LessonData and insert into context
                                 let lessonData = LessonData(
-                                    id: UUID(),
+                                    id: LessonIdentity.resultID(for: physicsLesson.id),
                                     name: physicsLesson.title,
                                     progress: 0.0,
                                     isCompleted: false,
@@ -69,11 +68,11 @@ class HomeViewModel: ObservableObject {
 
                 // Filter lessons to include only those the user has taken
                 // Fetch all LessonResults from SwiftData
-                let allLessonResults = try await persistenceService.loadAllLessonResults() // This is async
-                let takenLessonPhysicsIds = Set(allLessonResults.map { $0.id.uuidString }) // Convert UUID to String for comparison
+                let allLessonResults = await persistenceService.loadAllLessonResults() // This is async
+                let takenLessonPhysicsIds = Set(allLessonResults.map(\.id)) // Convert UUID to String for comparison
                 
                 self.lessons = loadedLessons.filter { lesson in
-                    return takenLessonPhysicsIds.contains(lesson.physicsLesson.id)
+                    return takenLessonPhysicsIds.contains(LessonIdentity.resultID(for: lesson.physicsLesson.id))
                 }
                 
                 updateLessonsDueToday()
@@ -97,14 +96,14 @@ class HomeViewModel: ObservableObject {
         
         // Fetch all LessonResults once before sorting
         Task { @MainActor in // Ensure this runs on main actor
-            let allLessonResults = (try? await persistenceService.loadAllLessonResults()) ?? []
-            let resultsMap = Dictionary(uniqueKeysWithValues: allLessonResults.map { ($0.id.uuidString, $0) })
+            let allLessonResults = await persistenceService.loadAllLessonResults()
+            let resultsMap = Dictionary(allLessonResults.map { ($0.id, $0) }, uniquingKeysWith: { $0.lastAttempted >= $1.lastAttempted ? $0 : $1 })
             
             // Sort by correctness score (lowest first)
             dueLessons.sort { (lesson1, lesson2) -> Bool in
                 // Use lesson1.physicsLesson.id for LessonResult lookup
-                let result1 = resultsMap[lesson1.physicsLesson.id]
-                let result2 = resultsMap[lesson2.physicsLesson.id]
+                let result1 = resultsMap[LessonIdentity.resultID(for: lesson1.physicsLesson.id)]
+                let result2 = resultsMap[LessonIdentity.resultID(for: lesson2.physicsLesson.id)]
                 
                 // Prioritize lessons without a score (not yet attempted or no questions answered)
                 if result1 == nil && result2 != nil { return true }
@@ -164,6 +163,7 @@ class HomeViewModel: ObservableObject {
         // Delete all LessonData from SwiftData
         do {
             try modelContext.delete(model: LessonData.self)
+            try modelContext.delete(model: LessonResult.self)
             try modelContext.save()
         } catch {
             print("Failed to delete all lessons from SwiftData: \(error.localizedDescription)")
