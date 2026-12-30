@@ -36,10 +36,20 @@ struct AssessmentSchedule {
 struct LearningAssessment {
     let context: ModelContext
 
+    /// Most recent still-incorrect question, ignoring any question since answered correctly.
+    static func preferredQuestion(from attempts: [PracticeAttempt], validQuestions: Set<String>) -> String? {
+        var seen = Set<String>()
+        for attempt in attempts.sorted(by: { $0.answeredAt > $1.answeredAt }) {
+            guard validQuestions.contains(attempt.question), seen.insert(attempt.question).inserted else { continue }
+            if !attempt.isCorrect { return attempt.question }
+        }
+        return nil
+    }
+
     /// Counts a graded answer and updates the review schedule in the same save.
     @discardableResult
-    func record(topic: PhysicsLesson, correct: Bool, now: Date = Date(),
-                calendar: Calendar = .current) throws -> (result: LessonResult, lesson: LessonData) {
+    func record(topic: PhysicsLesson, correct: Bool, selection: PracticeSelection? = nil,
+                now: Date = Date(), calendar: Calendar = .current) throws -> (result: LessonResult, lesson: LessonData) {
         let id = LessonIdentity.resultID(for: topic.id)
         let descriptor = FetchDescriptor<LessonResult>(predicate: #Predicate { $0.id == id })
         let storedResult = try context.fetch(descriptor).first
@@ -69,6 +79,11 @@ struct LearningAssessment {
         lesson.progress = schedule.progress
         lesson.isCompleted = schedule.completed
         lesson.nextReviewDate = schedule.nextReview
+        if let selection {
+            context.insert(PracticeAttempt(topicID: topic.id, question: selection.question,
+                                           selectedAnswer: selection.selectedAnswer, correctAnswer: selection.correctAnswer,
+                                           explanation: selection.explanation, isCorrect: correct, answeredAt: now))
+        }
         do {
             try context.save()
         } catch {

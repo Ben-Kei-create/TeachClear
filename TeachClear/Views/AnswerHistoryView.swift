@@ -47,7 +47,7 @@ struct AnswerHistoryContent: View {
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .center)
             } else {
-                Text("単元別の集計です。個別の回答内容は保存していません。")
+                Text("単元別の集計（以前の回答も含みます）。この更新以降の確認問題は、直近100件の明細で振り返れます。自由入力の質問は保存しません。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 ForEach(viewModel.lessonResults) { result in
@@ -87,6 +87,25 @@ struct AnswerHistoryContent: View {
                     }
                     .padding(.vertical, 4)
                 }
+                if !viewModel.recentAttempts.isEmpty {
+                    Section("最近の確認問題（最大100件）") {
+                        ForEach(viewModel.recentAttempts) { attempt in
+                            DisclosureGroup {
+                                Text("選んだ答え：\(attempt.selectedAnswer)")
+                                Text("正解：\(attempt.correctAnswer)")
+                                Text(attempt.explanation).font(.footnote)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Label(attempt.isCorrect ? "正解" : "不正解",
+                                          systemImage: attempt.isCorrect ? "checkmark.circle" : "xmark.circle")
+                                    Text(viewModel.lessonName(for: attempt)).font(.caption)
+                                    Text(attempt.question).font(.body)
+                                    Text(attempt.answeredAt, formatter: DateFormatter.shortDate).font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         .navigationTitle("回答履歴")
@@ -113,6 +132,6 @@ struct AnswerHistoryView_Previews: PreviewProvider {
         NavigationView {
             AnswerHistoryView()
         }
-        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self])
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self])
     }
 }

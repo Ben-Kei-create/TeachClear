@@ -6,6 +6,7 @@ import SwiftData // Import SwiftData
 @MainActor
 class AnswerHistoryViewModel: ObservableObject {
     @Published var lessonResults: [LessonResult] = []
+    @Published var recentAttempts: [PracticeAttempt] = []
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
 
@@ -38,6 +39,9 @@ class AnswerHistoryViewModel: ObservableObject {
                 let results = try modelContext.fetch(FetchDescriptor<LessonResult>()) 
                 
                 // Sort by last attempted date, newest first
+                var recent = FetchDescriptor<PracticeAttempt>(sortBy: [SortDescriptor(\.answeredAt, order: .reverse)])
+                recent.fetchLimit = 100
+                recentAttempts = try modelContext.fetch(recent)
                 lessonResults = results.sorted(by: { $0.lastAttempted > $1.lastAttempted })
                 errorMessage = nil
             }
@@ -49,6 +53,10 @@ class AnswerHistoryViewModel: ObservableObject {
         }
     }
     
+    func lessonName(for attempt: PracticeAttempt) -> String {
+        curriculumNames[LessonIdentity.resultID(for: attempt.topicID)] ?? attempt.topicID
+    }
+
     func nextReviewDate(for result: LessonResult) -> Date? {
         allLessons.first { LessonIdentity.resultID(for: $0.physicsLesson.id) == result.id }?.nextReviewDate
     }

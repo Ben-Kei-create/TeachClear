@@ -105,7 +105,7 @@ struct HomeView_Previews: PreviewProvider {
     static var previews: some View {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
         do {
-            let container = try ModelContainer(for: LessonData.self, LessonResult.self, Card.self, configurations: config)
+            let container = try ModelContainer(for: LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self, configurations: config)
             return HomeView()
                 .modelContainer(container)
         } catch {

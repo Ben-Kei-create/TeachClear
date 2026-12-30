@@ -75,6 +75,13 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         exercises.first { message.text == topic.title + "\n" + $0.question }
     }
 
+    func selection(userMessage: ChatMessage, previousAIMessage: ChatMessage) -> PracticeSelection? {
+        guard let exercise = match(previousAIMessage),
+              let feedback = exercise.feedback(for: userMessage.text) else { return nil }
+        return PracticeSelection(question: exercise.question, selectedAnswer: userMessage.text,
+                                 correctAnswer: exercise.answers[exercise.correctIndex], explanation: feedback)
+    }
+
     func checkCorrectness(userMessage: ChatMessage, previousAIMessage: ChatMessage) -> Bool? {
         guard let exercise = match(previousAIMessage),
               exercise.answers.contains(userMessage.text) else { return nil }
@@ -117,7 +124,16 @@ class ChatViewModel: ObservableObject {
         
         
         let previous = await storage.loadLessonResult(for: topic.id)
-        self.aiService = aiService ?? OfflinePhysicsTutorService(topic: topic, startingIndex: previous?.totalQuestions ?? 0)
+        var startingIndex = previous?.totalQuestions ?? 0
+        let topicID = topic.id
+        let questions = OfflinePhysicsTutorService.questionBank[topicID] ?? []
+        let attemptDescriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate { $0.topicID == topicID })
+        if let attempts = try? modelContext.fetch(attemptDescriptor),
+           let preferred = LearningAssessment.preferredQuestion(from: attempts, validQuestions: Set(questions.map(\.question))),
+           let index = questions.firstIndex(where: { $0.question == preferred }) {
+            startingIndex = index
+        }
+        self.aiService = aiService ?? OfflinePhysicsTutorService(topic: topic, startingIndex: startingIndex)
         sessionCorrectRate = previous?.score ?? 0
         generateSuggestedQuestions()
     }
@@ -162,19 +178,20 @@ class ChatViewModel: ObservableObject {
         Task {
             do {
                 // Check correctness for mock service only
-                var isCorrect: Bool? = nil
+                var selection: PracticeSelection? = nil
                 if let offlineService = aiService as? OfflinePhysicsTutorService,
                    let previousAIMessage = messages.last(where: { $0.sender == .ai }) {
-                    isCorrect = offlineService.checkCorrectness(userMessage: userMessage, previousAIMessage: previousAIMessage)
+                    selection = offlineService.selection(userMessage: userMessage, previousAIMessage: previousAIMessage)
                 }
                 
                 // Get AI response based on full conversation history
                 let aiResponse = try await aiService.generateResponse(for: messages, teacher: teacher)
                 
                 // Update understanding tracking
-                if let correct = isCorrect {
+                if let selection {
+                    let correct = selection.isCorrect
                     do {
-                        let saved = try assessment.record(topic: topic, correct: correct)
+                        let saved = try assessment.record(topic: topic, correct: correct, selection: selection)
                         sessionCorrectRate = saved.result.score
                         let reminderID = "teachclear.review.\(saved.lesson.id)"
                         reminderScheduler.cancelReminder(identifier: reminderID)
@@ -192,7 +209,8 @@ class ChatViewModel: ObservableObject {
                             isCorrect: true, totalQuestions: saved.result.totalQuestions) {
                             acquiredCard = unlockedCard
                         }
-                        messages.append(ChatMessage(id: UUID(), text: correct ? "正解です！" : "残念、不正解です。",
+                        let review = saved.lesson.nextReviewDate.map { "次回復習：\($0.formatted(date: .abbreviated, time: .omitted))" } ?? "予定された復習を完了しました。"
+                        messages.append(ChatMessage(id: UUID(), text: review,
                                                     sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
                     } catch {
                         messages.append(ChatMessage(id: UUID(), text: "結果を保存できませんでした。再出題してもう一度お試しください。",

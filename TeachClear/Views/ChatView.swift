@@ -200,6 +200,6 @@ struct ChatView_Previews: PreviewProvider {
         NavigationView {
             ChatView(lesson: MockData.initialLessons[0])
         }
-        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self], inMemory: true)
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self], inMemory: true)
     }
 }

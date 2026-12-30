@@ -117,3 +117,51 @@ extension TeachClearTests {
         }
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func gradedAttemptsPersistAndWrongQuestionIsPrioritized() throws {
+        let container = try ModelContainer(for: LessonData.self, LessonResult.self, PracticeAttempt.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let topic = PhysicsLesson(id: "free_fall", title: "落体の運動", lessonDescription: nil, initialPrompt: "")
+        let assessment = LearningAssessment(context: container.mainContext)
+        let wrong = PracticeSelection(question: "Q1", selectedAnswer: "A", correctAnswer: "B", explanation: "reason")
+        let right = PracticeSelection(question: "Q1", selectedAnswer: "B", correctAnswer: "B", explanation: "reason")
+        let now = Date()
+        _ = try assessment.record(topic: topic, correct: false, selection: wrong, now: now)
+        let anotherContext = ModelContext(container)
+        let attempts = try anotherContext.fetch(FetchDescriptor<PracticeAttempt>())
+        #expect(attempts.count == 1)
+        #expect(attempts.first?.selectedAnswer == "A")
+        #expect(LearningAssessment.preferredQuestion(from: attempts, validQuestions: ["Q1"]) == "Q1")
+        #expect(LearningAssessment.preferredQuestion(from: attempts, validQuestions: ["Q2"]) == nil)
+        _ = try assessment.record(topic: topic, correct: true, selection: right, now: now.addingTimeInterval(1))
+        let freshContext = ModelContext(container)
+        let updated = try freshContext.fetch(FetchDescriptor<PracticeAttempt>())
+        #expect(updated.count == 2)
+        #expect(LearningAssessment.preferredQuestion(from: updated, validQuestions: ["Q1"]) == nil)
+        let results = try freshContext.fetch(FetchDescriptor<LessonResult>())
+        #expect(results.first?.totalQuestions == 2)
+        #expect(results.first?.correctAnswers == 1)
+    }
+
+    @MainActor @Test func previousAggregateStoreReopensWithAttemptModel() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("legacy.store")
+        let id = LessonIdentity.resultID(for: "free_fall")
+        do {
+            let old = try ModelContainer(for: LessonData.self, LessonResult.self, Card.self,
+                                         configurations: ModelConfiguration(url: url))
+            old.mainContext.insert(LessonResult(id: id, correctAnswers: 3, totalQuestions: 4, lastAttempted: Date()))
+            try old.mainContext.save()
+        }
+        let upgraded = try ModelContainer(for: LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self,
+                                          configurations: ModelConfiguration(url: url))
+        let results = try upgraded.mainContext.fetch(FetchDescriptor<LessonResult>())
+        #expect(results.first?.id == id)
+        #expect(results.first?.correctAnswers == 3)
+        #expect(results.first?.totalQuestions == 4)
+        #expect(try upgraded.mainContext.fetch(FetchDescriptor<PracticeAttempt>()).isEmpty)
+    }
+}

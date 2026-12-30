@@ -102,6 +102,7 @@ class HomeViewModel: ObservableObject {
         do {
             try modelContext.delete(model: LessonData.self)
             try modelContext.delete(model: LessonResult.self)
+            try modelContext.delete(model: PracticeAttempt.self)
             try modelContext.save()
         } catch {
             modelContext.rollback()

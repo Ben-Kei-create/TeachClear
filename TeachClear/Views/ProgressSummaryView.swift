@@ -181,6 +181,6 @@ struct ProgressSummaryView_Previews: PreviewProvider {
         NavigationView {
             ProgressSummaryView()
         }
-        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self])
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self])
     }
 }

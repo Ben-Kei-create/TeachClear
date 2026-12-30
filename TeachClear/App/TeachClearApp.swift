@@ -13,6 +13,6 @@ struct TeachClearApp: App {
                 // Apply the preferred color scheme based on user's setting
                 .preferredColorScheme(settingsViewModel.appTheme.colorScheme)
         }
-        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self]) // Add modelContainer
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self]) // Add modelContainer
     }
 }
