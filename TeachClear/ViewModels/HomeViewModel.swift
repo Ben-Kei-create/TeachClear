@@ -8,23 +8,22 @@ class HomeViewModel: ObservableObject {
     @Published var lessonsDueToday: [LessonData] = []
     @Published var isLoading: Bool = false
     @Published var errorMessage: String?
+    @Published private(set) var recommendation: StudyRecommendation?
+    @Published private(set) var recommendedLesson: LessonData?
+    @Published private(set) var recentWeek: [DailyPracticeCount] = []
 
     private let reminderScheduler: ReminderScheduler
-    private let persistenceService: PersistenceServiceProtocol
     private let curriculumDataLoader: CurriculumDataLoaderProtocol
     
     private let modelContext: ModelContext // New dependency
 
     init(
         reminderScheduler: ReminderScheduler = ReminderSchedulerImpl(),
-        persistenceService: PersistenceServiceProtocol? = nil, // Make optional to avoid circular dependency
         curriculumDataLoader: CurriculumDataLoaderProtocol = JSONCurriculumDataLoader(),
         modelContext: ModelContext // ModelContext must be injected
     ) {
         self.reminderScheduler = reminderScheduler
         self.modelContext = modelContext // Assign first
-        // Initialize persistenceService with modelContext if not provided
-        self.persistenceService = persistenceService ?? SwiftDataPersistenceService(modelContext: modelContext)
         self.curriculumDataLoader = curriculumDataLoader
         loadLessons()
     }
@@ -35,13 +34,17 @@ class HomeViewModel: ObservableObject {
         Task {
             do {
                 let domains = try await curriculumDataLoader.loadCurriculum()
-                // Convert PhysicsLesson from domains to LessonData
+                // Fetch the existing rows once; keep the newest if an older install has duplicates.
+                let stored = try modelContext.fetch(FetchDescriptor<LessonData>())
+                let byTopic = Dictionary(stored.map { ($0.physicsLesson.id, $0) }, uniquingKeysWith: {
+                    ($0.lastStudied ?? .distantPast) >= ($1.lastStudied ?? .distantPast) ? $0 : $1
+                })
                 var loadedLessons: [LessonData] = []
                 for domain in domains {
                     for unit in domain.units {
                         for physicsLesson in unit.lessons {
                             // Check if LessonData already exists in SwiftData
-                            if let existingLessonData = try modelContext.fetch(FetchDescriptor<LessonData>()).first(where: { $0.physicsLesson.id == physicsLesson.id }) {
+                            if let existingLessonData = byTopic[physicsLesson.id] {
                                 loadedLessons.append(existingLessonData)
                             } else {
                                 // Create new LessonData and insert into context
@@ -66,7 +69,7 @@ class HomeViewModel: ObservableObject {
 
                 // Filter lessons to include only those the user has taken
                 // Fetch all LessonResults from SwiftData
-                let allLessonResults = await persistenceService.loadAllLessonResults() // This is async
+                let allLessonResults = try modelContext.fetch(FetchDescriptor<LessonResult>())
                 let takenLessonPhysicsIds = Set(allLessonResults.map(\.id)) // Convert UUID to String for comparison
                 
                 self.lessons = loadedLessons.filter { lesson in
@@ -74,8 +77,32 @@ class HomeViewModel: ObservableObject {
                 }
                 
                 updateLessonsDueToday(results: allLessonResults)
+                let dueIDs = Set(lessonsDueToday.map { $0.physicsLesson.id })
+                let resultsByID = Dictionary(allLessonResults.map { ($0.id, $0) }, uniquingKeysWith: {
+                    $0.lastAttempted >= $1.lastAttempted ? $0 : $1
+                })
+                let evidence = loadedLessons.map { lesson in
+                    let id = lesson.physicsLesson.id
+                    let result = resultsByID[LessonIdentity.resultID(for: id)]
+                    return StudyRecommendation.Evidence(topicID: id, totalQuestions: result?.totalQuestions ?? 0,
+                        correctAnswers: result?.correctAnswers ?? 0, reviewDue: dueIDs.contains(id), completed: lesson.isCompleted)
+                }
+                let choice = StudyRecommendation.choose(loadedLessons.map { $0.physicsLesson.id },
+                    guides: LessonGuide.catalog, evidence: evidence)
+                recommendation = choice
+                recommendedLesson = loadedLessons.first { $0.physicsLesson.id == choice?.topicID }
+                let now = Date()
+                let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: now)) ?? now
+                let descriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate {
+                    $0.answeredAt >= start && $0.answeredAt <= now
+                })
+                recentWeek = DailyPracticeCount.recentWeek(dates: try modelContext.fetch(descriptor).map(\.answeredAt), now: now)
                 self.errorMessage = nil
             } catch {
+                modelContext.rollback()
+                recommendation = nil
+                recommendedLesson = nil
+                recentWeek = []
                 self.errorMessage = error.localizedDescription
                 print("Error loading lessons: \(error)")
             }

@@ -26,9 +26,60 @@ struct HomeView: View {
 struct HomeContentView: View {
     @ObservedObject var viewModel: HomeViewModel
 
+    private func recommendationReason(_ reason: StudyRecommendation.Reason) -> String {
+        switch reason {
+        case .dueReview: return "復習予定日を迎えています。"
+        case .firstPractice: return "基本単元から、新しい内容に進んでみましょう。"
+        case .reinforce: return "これまでの正答率をもとに、もう一度練習する候補です。"
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
+
+                if !viewModel.isLoading && viewModel.errorMessage == nil {
+                    if let choice = viewModel.recommendation, let lesson = viewModel.recommendedLesson {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label("次のおすすめ", systemImage: "sparkles").font(.headline)
+                            Text(lesson.physicsLesson.title).font(.title2.bold())
+                            Text(recommendationReason(choice.reason)).font(.subheadline).foregroundStyle(.secondary)
+                            NavigationLink(destination: LessonDetailView(lesson: lesson)) {
+                                Label("学習を開く", systemImage: "arrow.right.circle.fill")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .padding(.horizontal)
+                    }
+                    if !viewModel.recentWeek.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("最近7日間の確認問題").font(.headline)
+                            Text("\(viewModel.recentWeek.reduce(0) { $0 + $1.attempts }) 問").font(.title2.bold())
+                            HStack(alignment: .bottom, spacing: 6) {
+                                ForEach(viewModel.recentWeek) { day in
+                                    VStack(spacing: 4) {
+                                        Text("\(day.attempts)").font(.caption2)
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(Color.accentColor.opacity(day.attempts == 0 ? 0.15 : 0.85))
+                                            .frame(height: max(3, CGFloat(day.attempts) / CGFloat(max(1, viewModel.recentWeek.map(\.attempts).max() ?? 1)) * 46))
+                                        Text(day.day.formatted(.dateTime.day())).font(.caption2)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel("\(day.day.formatted(date: .abbreviated, time: .omitted))、\(day.attempts) 問")
+                                }
+                            }
+                            Text("個別の回答記録が残っている問題だけを集計しています。").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding()
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .padding(.horizontal)
+                    }
+                }
 
                 // Review Section
                 VStack(alignment: .leading, spacing: 16) {

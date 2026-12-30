@@ -32,3 +32,9 @@
 - Roadmap 23/26/30/53/64 (partial): every one of the existing 16 lessons now has an authored learning objective, plain-language principle, formula where applicable, applicability/units notes and prerequisite IDs. Lesson details present these before practice; related prerequisite lessons link when stored, otherwise list the curriculum title. No progression lock. No schema or existing result/question-ID edits.
 - Added complete guide-to-curriculum coverage validation, missing/self/cyclic/duplicate prerequisite rejection, and regression tests for valid and invalid graphs. Formula examples are introductory, scoped to their stated assumptions; no externally certified educational review.
 - Prior CI (52691796842) passed, including legacy schema reopen. New source-only structural check and diff validation pass; new iOS build and accessibility/device behavior awaiting CI.
+
+## Next-step and weekly practice summary
+- Roadmap 64/65/79: Home recommends a next lesson using scheduled-review priority, correct-answer evidence for prerequisites, curriculum order, and lowest accuracy as fallback. It explains the reason and links the chosen lesson; never locks curriculum or advances progress. Empty history offers an introductory lesson immediately.
+- Seven calendar days of graded question counts use actual PracticeAttempt dates, including zero-count days; legacy aggregate results are not fabricated into history. Local time-zone calendar handles date changes. A text count and per-day accessible labels accompany the bar graphic.
+- Home uses a single existing-lesson fetch and an explicit result fetch, avoiding silent fetch failures and repeated full scans. No data/schema changes.
+- Tests cover due priority, prerequisite evidence, initial recommendations, weak practice and seven-day calendar boundaries including a daylight-saving transition and future timestamps. Prior branch CI successful; this tranche has static validation only until the new simulator CI runs.

@@ -188,3 +188,44 @@ extension TeachClearTests {
         #expect(!LessonGuide.isValid(["a": guide([])], lessonIDs: ["a", "b"]))
     }
 }
+
+extension TeachClearTests {
+    @Test func recommendationPrioritizesDueAndRespectsPrerequisiteEvidence() {
+        let ids = ["force_balance", "force_composition", "ohms_law"]
+        typealias Evidence = StudyRecommendation.Evidence
+        let guides = LessonGuide.catalog
+        #expect(StudyRecommendation.choose(ids, guides: guides, evidence: []) ==
+                StudyRecommendation(topicID: "force_composition", reason: .firstPractice))
+        let failed = Evidence(topicID: "force_composition", totalQuestions: 1, correctAnswers: 0, reviewDue: false, completed: false)
+        #expect(StudyRecommendation.choose(ids, guides: guides, evidence: [failed]) ==
+                StudyRecommendation(topicID: "ohms_law", reason: .firstPractice))
+        let passed = Evidence(topicID: "force_composition", totalQuestions: 2, correctAnswers: 1, reviewDue: false, completed: false)
+        #expect(StudyRecommendation.choose(ids, guides: guides, evidence: [passed]) ==
+                StudyRecommendation(topicID: "force_balance", reason: .firstPractice))
+        let due = Evidence(topicID: "ohms_law", totalQuestions: 3, correctAnswers: 1, reviewDue: true, completed: false)
+        #expect(StudyRecommendation.choose(ids, guides: guides, evidence: [passed, due]) ==
+                StudyRecommendation(topicID: "ohms_law", reason: .dueReview))
+        let secondDue = Evidence(topicID: "force_composition", totalQuestions: 2, correctAnswers: 0, reviewDue: true, completed: false)
+        #expect(StudyRecommendation.choose(ids, guides: guides, evidence: [secondDue, due]) ==
+                StudyRecommendation(topicID: "force_composition", reason: .dueReview))
+        #expect(StudyRecommendation.choose(["force_composition"], guides: guides, evidence: [failed]) ==
+                StudyRecommendation(topicID: "force_composition", reason: .reinforce))
+    }
+
+    @Test func sevenDayCountsRespectCalendarAndExcludeFutureDates() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10)))
+        let now = today.addingTimeInterval(3600)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let sixth = try #require(calendar.date(byAdding: .day, value: -6, to: today))
+        let seventh = try #require(calendar.date(byAdding: .day, value: -7, to: today))
+        let days = DailyPracticeCount.recentWeek(dates: [
+            today, today.addingTimeInterval(30), yesterday, sixth, seventh, now.addingTimeInterval(60)
+        ], now: now, calendar: calendar)
+        #expect(days.count == 7)
+        #expect(days.first?.day == sixth)
+        #expect(days.last?.day == today)
+        #expect(days.map(\.attempts) == [1, 0, 0, 0, 0, 1, 2])
+    }
+}
