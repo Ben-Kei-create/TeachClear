@@ -36,3 +36,46 @@ struct TeachClearTests {
         #expect(service.checkCorrectness(userMessage: answer, previousAIMessage: response) == true)
     }
 }
+
+extension TeachClearTests {
+    @Test func reviewScheduleRequiresSpacedAnswers() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        let initial = AssessmentSchedule.afterAnswer(correct: true, level: 0, due: nil, now: today, calendar: calendar)
+        #expect(initial.level == 1)
+        let tomorrow = try #require(initial.nextReview)
+        #expect(tomorrow == calendar.date(byAdding: .day, value: 1, to: today))
+        let repeatAnswer = AssessmentSchedule.afterAnswer(correct: true, level: 1, due: tomorrow, now: today, calendar: calendar)
+        #expect(repeatAnswer.level == 1)
+        let review = AssessmentSchedule.afterAnswer(correct: true, level: 1, due: tomorrow, now: tomorrow, calendar: calendar)
+        #expect(review.level == 2)
+        #expect(review.nextReview == calendar.date(byAdding: .day, value: 3, to: tomorrow))
+        let complete = AssessmentSchedule.afterAnswer(correct: true, level: 4, due: today, now: today, calendar: calendar)
+        #expect(complete.completed)
+        #expect(complete.nextReview == nil)
+        let incorrect = AssessmentSchedule.afterAnswer(correct: false, level: 5, due: nil, now: today, calendar: calendar)
+        #expect(!incorrect.completed)
+        #expect(incorrect.level == 0)
+        #expect(incorrect.nextReview == tomorrow)
+    }
+
+    @MainActor @Test func assessmentWritesResultAndReviewTogether() throws {
+        let container = try ModelContainer(for: LessonData.self, LessonResult.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let topic = PhysicsLesson(id: "free_fall", title: "落体の運動", lessonDescription: nil, initialPrompt: "")
+        let assessment = LearningAssessment(context: container.mainContext)
+        let now = Date()
+        let first = try assessment.record(topic: topic, correct: true, now: now)
+        #expect(first.lesson.progress == 0.2)
+        #expect(first.lesson.nextReviewDate != nil)
+        _ = try assessment.record(topic: topic, correct: true, now: now)
+        let context = ModelContext(container)
+        let results = try context.fetch(FetchDescriptor<LessonResult>())
+        let lessons = try context.fetch(FetchDescriptor<LessonData>())
+        #expect(results.count == 1)
+        #expect(lessons.count == 1)
+        #expect(results.first?.totalQuestions == 2)
+        #expect(results.first?.correctAnswers == 2)
+        #expect(lessons.first?.reviewLevel == 1)
+    }
+}

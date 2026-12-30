@@ -1,0 +1,26 @@
+name: iOS tests
+on:
+  push:
+    branches: [master, 'dot/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select compatible simulator
+        id: simulator
+        shell: bash
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          id=$(python3 -c 'import json,os; d=json.load(open(os.environ["RUNNER_TEMP"]+"/devices.json"))["devices"]; print(next(x["udid"] for k in sorted(d,reverse=True) if "iOS-" in k and tuple(map(int,k.split("iOS-")[1].split("-"))) >= (18,5) for x in d[k] if x.get("isAvailable") and x["name"].startswith("iPhone")))')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - name: Build and run unit tests
+        run: |
+          xcodebuild test -project TeachClear.xcodeproj -scheme TeachClear \
+            -destination "id=${{ steps.simulator.outputs.id }}" \
+            -only-testing:TeachClearTests CODE_SIGNING_ALLOWED=NO

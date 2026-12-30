@@ -70,7 +70,8 @@ class ChatViewModel: ObservableObject {
     private let persistenceService: PersistenceServiceProtocol
     private let cardService: CardServiceProtocol
     
-    private var currentLessonResult: LessonResult // Tracks understanding for the current session
+    private let assessment: LearningAssessment
+    private let reminderScheduler = ReminderSchedulerImpl()
 
     init(topic: PhysicsLesson,
          teacher: Teacher,
@@ -84,15 +85,10 @@ class ChatViewModel: ObservableObject {
         // Initialize services with modelContext
         self.persistenceService = persistenceService ?? SwiftDataPersistenceService(modelContext: modelContext)
         self.cardService = cardService ?? CardService(modelContext: modelContext)
+        self.assessment = LearningAssessment(context: modelContext)
         
         
-        let lessonUUID = LessonIdentity.resultID(for: topic.id)
-
-        // Use the UUID string representation for persistence service
-        self.currentLessonResult = await self.persistenceService.loadLessonResult(for: topic.id) ??
-                                   LessonResult(id: lessonUUID, correctAnswers: 0, totalQuestions: 0, lastAttempted: Date())
-        
-        sessionCorrectRate = currentLessonResult.score
+        sessionCorrectRate = await self.persistenceService.loadLessonResult(for: topic.id)?.score ?? 0
         generateSuggestedQuestions()
     }
     
@@ -147,23 +143,31 @@ class ChatViewModel: ObservableObject {
                 
                 // Update understanding tracking
                 if let correct = isCorrect {
-                    currentLessonResult.totalQuestions += 1
-                    if correct {
-                        currentLessonResult.correctAnswers += 1
-                        messages.append(ChatMessage(id: UUID(), text: "正解です！", sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
-                        
-                        // Try to unlock a card on correct answer
-                        if let unlockedCard = cardService.tryUnlockCardBasedOnPerformance(isCorrect: true, totalQuestions: currentLessonResult.totalQuestions) {
+                    do {
+                        let saved = try assessment.record(topic: topic, correct: correct)
+                        sessionCorrectRate = saved.result.score
+                        let reminderID = "teachclear.review.\(saved.lesson.id)"
+                        reminderScheduler.cancelReminder(identifier: reminderID)
+                        if UserDefaults.standard.bool(forKey: "teachclear.notifications.enabled"),
+                           let due = saved.lesson.nextReviewDate {
+                            let defaults = UserDefaults.standard
+                            var components = Calendar.current.dateComponents([.year, .month, .day], from: due)
+                            components.hour = defaults.object(forKey: "teachclear.notifications.hour") as? Int ?? 19
+                            components.minute = defaults.object(forKey: "teachclear.notifications.minute") as? Int ?? 0
+                            if let reviewTime = Calendar.current.date(from: components), reviewTime > Date() {
+                                reminderScheduler.scheduleReviewReminder(for: saved.lesson, at: reviewTime)
+                            }
+                        }
+                        if correct, let unlockedCard = cardService.tryUnlockCardBasedOnPerformance(
+                            isCorrect: true, totalQuestions: saved.result.totalQuestions) {
                             acquiredCard = unlockedCard
                         }
-                    } else {
-                        messages.append(ChatMessage(id: UUID(), text: "残念、不正解です。", sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
+                        messages.append(ChatMessage(id: UUID(), text: correct ? "正解です！" : "残念、不正解です。",
+                                                    sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
+                    } catch {
+                        messages.append(ChatMessage(id: UUID(), text: "結果を保存できませんでした。再出題してもう一度お試しください。",
+                                                    sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
                     }
-                    currentLessonResult.lastAttempted = Date()
-                    await persistenceService.saveLessonResult(currentLessonResult)
-                    
-                    // Update session correct rate
-                    sessionCorrectRate = currentLessonResult.score
                 }
                 
                 messages.append(aiResponse)

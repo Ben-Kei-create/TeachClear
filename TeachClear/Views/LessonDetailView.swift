@@ -2,7 +2,6 @@ import SwiftUI
 
 struct LessonDetailView: View {
     let lesson: LessonData
-    var onCompleteReview: (() -> Void)? = nil
 
     var body: some View {
         ScrollView {
@@ -42,24 +41,9 @@ struct LessonDetailView: View {
                         .cornerRadius(10)
                 }
 
-                HStack {
-                    if let onCompleteReview = onCompleteReview {
-                        Button(action: onCompleteReview) {
-                            Label("復習を完了", systemImage: "checkmark.circle")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-
-                    Spacer()
-
-                    Button(action: {
-                        // Share action
-                    }) {
-                        Label("シェア", systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .padding(.top)
+                Text("正解した初回学習と予定された復習で進捗が上がります。繰り返し解いても、復習日より前には進捗は増えません。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
 
             }
             .padding()
@@ -72,9 +56,7 @@ struct LessonDetailView: View {
 struct LessonDetailView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationView {
-            LessonDetailView(lesson: MockData.initialLessons[0], onCompleteReview: {
-                print("Review completed!")
-            })
+            LessonDetailView(lesson: MockData.initialLessons[0])
         }
     }
 }

@@ -5,3 +5,10 @@
 - Bundled descriptions use the Codable field name. All five bundled lessons are selectable. Review level is clamped.
 - Tests cover legacy IDs, stored results and the selected offline topic.
 - Static checks only in Linux; Xcode build, Simulator/real-device QA and existing database migration behavior require verification. Card catalog identity, full curriculum, real service and robust persistence error reporting remain follow-ups.
+
+## Assessment / review batch
+- One answered offline exercise is recorded together with the lesson's review date in one SwiftData save. Free questions and ungraded replies are excluded. Save errors show a retry message and roll back.
+- Correct answers advance one of five levels only on first practice or the scheduled day (1, 3, 7, 14 days); additional correct answers before the due day count toward accuracy but not progress. Incorrect answers restart review for tomorrow. Manual completion button removed.
+- Home observes the loaded model and refreshes on return; due lessons sort by lower accuracy, with a stable tie-break. Review notifications use the configured time and opt-in setting.
+- Added schedule and in-memory SwiftData integration tests, plus a macOS runner workflow. The current Linux environment cannot run Xcode; workflow and actual Simulator tests are not verified yet.
+- Offline practice still has one question per topic; this is a basic spaced practice schedule, not evidence of broad mastery. Remaining: card identity/migration, richer question sets, real AI configuration, legacy store migration and device QA.
