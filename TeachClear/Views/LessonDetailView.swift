@@ -5,6 +5,9 @@ struct LessonDetailView: View {
     let lesson: LessonData
     @Query private var storedLessons: [LessonData]
     @State private var prerequisiteNames: [String: String] = [:]
+    @Environment(\.modelContext) private var modelContext
+    @State private var coverage: QuestionCoverage?
+    @State private var coverageUnavailable = false
 
     var body: some View {
         ScrollView {
@@ -21,6 +24,24 @@ struct LessonDetailView: View {
                     Text(String(format: "進捗: %.0f%%", lesson.progress * 100))
                         .font(.caption)
                         .foregroundColor(.secondary)
+                }
+
+                if let coverage {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("確認問題の記録", systemImage: "checklist").font(.headline)
+                        Text("最新回答で正解：\(coverage.correct) / \(coverage.total) 問")
+                            .font(.subheadline.bold())
+                        Text("回答済み：\(coverage.attempted) 問・未回答：\(coverage.total - coverage.attempted) 問")
+                            .font(.caption).foregroundStyle(.secondary)
+                        ProgressView(value: Double(coverage.correct), total: Double(max(1, coverage.total)))
+                            .accessibilityLabel("最新回答で正解した確認問題")
+                            .accessibilityValue("\(coverage.correct) / \(coverage.total) 問")
+                        Text("個別記録のみの集計です。復習の進捗や単元全体の習熟度とは異なります。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if coverageUnavailable {
+                    Text("確認問題の記録を読み込めませんでした。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
 
                 // Description
@@ -92,6 +113,18 @@ struct LessonDetailView: View {
         }
         .navigationTitle(lesson.physicsLesson.title) // Changed from lesson.name
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            let id = lesson.physicsLesson.id
+            let questions = Set((OfflinePhysicsTutorService.questionBank[id] ?? []).map(\.question))
+            let descriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate { $0.topicID == id })
+            do {
+                coverage = QuestionCoverage.measure(questions: questions, attempts: try modelContext.fetch(descriptor))
+                coverageUnavailable = false
+            } catch {
+                coverage = nil
+                coverageUnavailable = true
+            }
+        }
         .task {
             if let domains = try? await JSONCurriculumDataLoader().loadCurriculum() {
                 prerequisiteNames = Dictionary(uniqueKeysWithValues: domains.flatMap(\.units).flatMap(\.lessons).map { ($0.id, $0.title) })

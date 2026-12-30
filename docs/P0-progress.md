@@ -38,3 +38,8 @@
 - Seven calendar days of graded question counts use actual PracticeAttempt dates, including zero-count days; legacy aggregate results are not fabricated into history. Local time-zone calendar handles date changes. A text count and per-day accessible labels accompany the bar graphic.
 - Home uses a single existing-lesson fetch and an explicit result fetch, avoiding silent fetch failures and repeated full scans. No data/schema changes.
 - Tests cover due priority, prerequisite evidence, initial recommendations, weak practice and seven-day calendar boundaries including a daylight-saving transition and future timestamps. Prior branch CI successful; this tranche has static validation only until the new simulator CI runs.
+
+## Transfer questions and evidence coverage
+- Roadmap 26/37/48/50 (partial)/86: expanded each of 16 existing topics from two to three questions (48 total). New questions emphasize applying conditions, selecting the correct relation, and interpreting physical quantities. All 16 new items include worked answers and two tailored misconception explanations. Old question text and curriculum IDs unchanged.
+- Lesson detail now separates spaced-review progress from observed question coverage: number attempted and latest-correct among currently authored items, excluding retired items and aggregate historical results. No claim of overall mastery, no progress gate or schema change.
+- Added regression test for latest outcome, retired items and empty history; exhaustive authored question tests now cover all 48. Prior 7th tranche CI canceled before execution; this cumulative tranche requires new CI. Local source/diff and question count checks passed; actual Xcode and device QA pending.

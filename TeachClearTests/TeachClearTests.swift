@@ -87,7 +87,7 @@ extension TeachClearTests {
         #expect(lessons.count == 16)
         for topic in lessons {
             let exercises = try #require(OfflinePhysicsTutorService.questionBank[topic.id])
-            #expect(exercises.count == 2)
+            #expect(exercises.count == 3)
             for (index, exercise) in exercises.enumerated() {
                 let tutor = OfflinePhysicsTutorService(topic: topic, startingIndex: index)
                 let question = try await tutor.generateResponse(for: [], teacher: .friendly)
@@ -227,5 +227,26 @@ extension TeachClearTests {
         #expect(days.first?.day == sixth)
         #expect(days.last?.day == today)
         #expect(days.map(\.attempts) == [1, 0, 0, 0, 0, 1, 2])
+    }
+}
+
+extension TeachClearTests {
+    @MainActor @Test func questionCoverageUsesLatestOutcomeAndIgnoresOldItems() {
+        let now = Date()
+        func attempt(_ question: String, _ correct: Bool, _ delay: TimeInterval) -> PracticeAttempt {
+            PracticeAttempt(topicID: "force_balance", question: question, selectedAnswer: correct ? "A" : "B",
+                            correctAnswer: "A", explanation: "reason", isCorrect: correct, answeredAt: now.addingTimeInterval(delay))
+        }
+        let attempts = [
+            attempt("q1", true, 0),
+            attempt("q1", false, 1),
+            attempt("q2", false, 0),
+            attempt("q2", true, 1),
+            attempt("retired", true, 2)
+        ]
+        #expect(QuestionCoverage.measure(questions: ["q1", "q2", "q3"], attempts: attempts) ==
+                QuestionCoverage(total: 3, attempted: 2, correct: 1))
+        #expect(QuestionCoverage.measure(questions: ["q1", "q2", "q3"], attempts: []) ==
+                QuestionCoverage(total: 3, attempted: 0, correct: 0))
     }
 }
