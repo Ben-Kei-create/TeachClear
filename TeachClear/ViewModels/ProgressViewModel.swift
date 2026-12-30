@@ -33,39 +33,28 @@ class ProgressViewModel: ObservableObject {
         isLoading = true
         Task {
             do {
-                _ = try await curriculumDataLoader.loadCurriculum()
-                // Fetch all LessonData from SwiftData
+                let domains = try await curriculumDataLoader.loadCurriculum()
+                let topics = domains.flatMap(\.units).flatMap(\.lessons)
                 let loadedLessons = try modelContext.fetch(FetchDescriptor<LessonData>())
-                
-                // Calculate overall completion
-                let completedCount = loadedLessons.filter { $0.isCompleted }.count
-                if loadedLessons.isEmpty {
-                    overallCompletion = 0
-                } else {
-                    overallCompletion = Float(completedCount) / Float(loadedLessons.count)
-                }
-                
-                // Create lesson summaries and calculate correctness
+                let results = try modelContext.fetch(FetchDescriptor<LessonResult>())
+                let stored = Dictionary(loadedLessons.map { ($0.physicsLesson.id, $0) }, uniquingKeysWith: {
+                    ($0.lastStudied ?? .distantPast) >= ($1.lastStudied ?? .distantPast) ? $0 : $1
+                })
+                let byResultID = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: {
+                    $0.lastAttempted >= $1.lastAttempted ? $0 : $1
+                })
+                let completedCount = topics.filter { stored[$0.id]?.isCompleted == true }.count
+                overallCompletion = topics.isEmpty ? 0 : Float(completedCount) / Float(topics.count)
                 var totalCorrectAnswers = 0
                 var totalQuestions = 0
-                
-                self.lessonSummaries = loadedLessons.map { lesson in
-                    var correctnessScore: Float? = nil
-                    // Convert String ID to UUID outside of predicate
-                    do {
-                        let lessonUUID = LessonIdentity.resultID(for: lesson.physicsLesson.id)
-                        let predicate = #Predicate<LessonResult> { lessonResult in
-                            lessonResult.id == lessonUUID
-                        }
-                        if let result = (try? modelContext.fetch(FetchDescriptor<LessonResult>(predicate: predicate)))?.first {
-                            correctnessScore = result.score
-                            totalCorrectAnswers += result.correctAnswers
-                            totalQuestions += result.totalQuestions
-                        }
-                    }
-                    return LessonSummary(id: lesson.id, name: lesson.name, progress: lesson.progress, correctnessScore: correctnessScore)
+                lessonSummaries = topics.map { topic in
+                    let id = LessonIdentity.resultID(for: topic.id)
+                    let result = byResultID[id]
+                    totalCorrectAnswers += result?.correctAnswers ?? 0
+                    totalQuestions += result?.totalQuestions ?? 0
+                    return LessonSummary(id: id, name: topic.title, progress: stored[topic.id]?.progress ?? 0,
+                                         correctnessScore: (result?.totalQuestions ?? 0) > 0 ? result?.score : nil)
                 }
-                
                 // Calculate overall correctness
                 if totalQuestions > 0 {
                     overallCorrectness = Float(totalCorrectAnswers) / Float(totalQuestions)

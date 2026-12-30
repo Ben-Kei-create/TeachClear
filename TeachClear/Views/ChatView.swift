@@ -133,28 +133,24 @@ struct MessageView: View {
 
             // Suggested Replies - now always shown below the message bubble
             if let replies = message.suggestedReplies, !replies.isEmpty {
-                // Use a FlowLayout or similar for better wrapping, but for simplicity,
-                // let's use a horizontal scroll view or just a VStack for now.
-                // For a school-like design, maybe a structured grid or list of buttons.
-                // For now, let's keep them as a horizontal scrollable list of buttons.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(replies, id: \.self) {
-                            reply in
-                            Button(action: { onReplyTapped(reply) }) {
-                                Text(reply)
-                                    .font(.callout)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(Color.blue.opacity(0.1)) // Different color for questions
-                                    .cornerRadius(12)
-                            }
-                            .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(replies, id: \.self) { reply in
+                        Button(action: { onReplyTapped(reply) }) {
+                            Text(reply)
+                                .font(.body)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("選択肢: " + reply)
                     }
-                    .padding(.vertical, 4)
-                    .padding(.horizontal)
                 }
+                .padding(.vertical, 4)
+
             }
         }
     }

@@ -79,3 +79,37 @@ extension TeachClearTests {
         #expect(lessons.first?.reviewLevel == 1)
     }
 }
+
+extension TeachClearTests {
+    @Test func bundledCurriculumCoversEveryExercise() async throws {
+        let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+        let lessons = domains.flatMap(\.units).flatMap(\.lessons)
+        #expect(lessons.count == 10)
+        for topic in lessons {
+            let exercises = try #require(OfflinePhysicsTutorService.questionBank[topic.id])
+            #expect(exercises.count == 2)
+            for (index, exercise) in exercises.enumerated() {
+                let tutor = OfflinePhysicsTutorService(topic: topic, startingIndex: index)
+                let question = try await tutor.generateResponse(for: [], teacher: .friendly)
+                #expect(question.suggestedReplies == exercise.answers)
+                for (answerIndex, answer) in exercise.answers.enumerated() {
+                    let reply = ChatMessage(id: UUID(), text: answer, sender: .student, tag: nil, timestamp: Date(), suggestedReplies: nil)
+                    #expect(tutor.checkCorrectness(userMessage: reply, previousAIMessage: question) == (answerIndex == exercise.correctIndex))
+                    let explanation = try await tutor.generateResponse(for: [question, reply], teacher: .friendly)
+                    #expect(explanation.text.contains(exercise.explanation))
+                    #expect(tutor.checkCorrectness(userMessage: reply, previousAIMessage: explanation) == nil)
+                }
+                let again = ChatMessage(id: UUID(), text: "再出題", sender: .student, tag: nil, timestamp: Date(), suggestedReplies: nil)
+                let next = try await tutor.generateResponse(for: [question, again], teacher: .friendly)
+                #expect(next.text != question.text)
+            }
+        }
+    }
+
+    @Test func duplicateLessonFailsCurriculumValidation() async throws {
+        let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+        #expect(throws: JSONCurriculumDataLoader.CurriculumLoadingError.self) {
+            try JSONCurriculumDataLoader.validate(domains + domains)
+        }
+    }
+}

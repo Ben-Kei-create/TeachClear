@@ -8,17 +8,78 @@
         "id": "force",
         "title": "力",
         "lessons": [
-          { "id": "force_composition", "title": "力の合成・分解", "lessonDescription": "複数の力を一つにまとめる方法を学びます。", "initialPrompt": "力の合成・分解について学びましょう。" },
-          { "id": "force_balance", "title": "力のつり合い", "lessonDescription": "物体が静止または等速運動する条件を学びます。", "initialPrompt": "力のつり合いについて学びましょう。" },
-          { "id": "action_reaction", "title": "作用・反作用の法則", "lessonDescription": "力が常にペアで働くことを理解します。", "initialPrompt": "作用・反作用の法則について学びましょう。" }
+          {
+            "id": "force_composition",
+            "title": "力の合成・分解",
+            "lessonDescription": "複数の力を一つにまとめる方法を学びます。",
+            "initialPrompt": "力の合成・分解について学びましょう。"
+          },
+          {
+            "id": "force_balance",
+            "title": "力のつり合い",
+            "lessonDescription": "物体が静止または等速運動する条件を学びます。",
+            "initialPrompt": "力のつり合いについて学びましょう。"
+          },
+          {
+            "id": "action_reaction",
+            "title": "作用・反作用の法則",
+            "lessonDescription": "力が常にペアで働くことを理解します。",
+            "initialPrompt": "作用・反作用の法則について学びましょう。"
+          },
+          {
+            "id": "newton_second_law",
+            "title": "運動方程式",
+            "lessonDescription": "合力・質量・加速度の関係を理解します。",
+            "initialPrompt": "運動方程式について学びましょう。"
+          },
+          {
+            "id": "friction",
+            "title": "摩擦力",
+            "lessonDescription": "静止摩擦と動摩擦の基本を学びます。",
+            "initialPrompt": "摩擦力について学びましょう。"
+          }
         ]
       },
       {
         "id": "motion",
         "title": "運動",
         "lessons": [
-          { "id": "displacement_velocity_acceleration", "title": "変位と速度と加速度", "lessonDescription": "運動を記述する基本的な物理量を学びます。", "initialPrompt": "変位と速度と加速度について学びましょう。" },
-          { "id": "free_fall", "title": "落体の運動", "lessonDescription": "重力のみを受ける物体の運動を解析します。", "initialPrompt": "落体の運動について学びましょう。" }
+          {
+            "id": "displacement_velocity_acceleration",
+            "title": "変位と速度と加速度",
+            "lessonDescription": "運動を記述する基本的な物理量を学びます。",
+            "initialPrompt": "変位と速度と加速度について学びましょう。"
+          },
+          {
+            "id": "free_fall",
+            "title": "落体の運動",
+            "lessonDescription": "重力のみを受ける物体の運動を解析します。",
+            "initialPrompt": "落体の運動について学びましょう。"
+          }
+        ]
+      },
+      {
+        "id": "energy_momentum",
+        "title": "エネルギーと運動量",
+        "lessons": [
+          {
+            "id": "work_energy",
+            "title": "仕事と運動エネルギー",
+            "lessonDescription": "力の仕事と運動エネルギーの変化を考えます。",
+            "initialPrompt": "仕事と運動エネルギーについて学びましょう。"
+          },
+          {
+            "id": "momentum",
+            "title": "運動量と力積",
+            "lessonDescription": "力積と運動量の変化の関係を学びます。",
+            "initialPrompt": "運動量と力積について学びましょう。"
+          },
+          {
+            "id": "energy_conservation",
+            "title": "力学的エネルギーの保存",
+            "lessonDescription": "保存力のみが仕事をするときのエネルギーを考えます。",
+            "initialPrompt": "力学的エネルギーの保存について学びましょう。"
+          }
         ]
       }
     ]

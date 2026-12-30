@@ -13,15 +13,39 @@ class JSONCurriculumDataLoader: CurriculumDataLoaderProtocol {
         
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
-        return try decoder.decode([PhysicsDomain].self, from: data)
+        let domains = try decoder.decode([PhysicsDomain].self, from: data)
+        try Self.validate(domains)
+        return domains
     }
     
+    static func validate(_ domains: [PhysicsDomain]) throws {
+        let units = domains.flatMap(\.units)
+        let lessons = units.flatMap(\.lessons)
+        let bank = OfflinePhysicsTutorService.questionBank
+        guard !domains.isEmpty, !units.isEmpty, !lessons.isEmpty,
+              Set(domains.map(\.id)).count == domains.count,
+              Set(units.map(\.id)).count == units.count,
+              Set(lessons.map(\.id)).count == lessons.count,
+              Set(lessons.map(\.id)) == Set(bank.keys),
+              lessons.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && !$0.initialPrompt.isEmpty }),
+              bank.values.allSatisfy({ exercises in
+                  exercises.count >= 2 && Set(exercises.map(\.question)).count == exercises.count &&
+                  exercises.allSatisfy { exercise in
+                      !exercise.question.isEmpty && !exercise.explanation.isEmpty &&
+                      exercise.answers.count >= 2 && Set(exercise.answers).count == exercise.answers.count &&
+                      exercise.answers.indices.contains(exercise.correctIndex)
+                  }
+              }) else { throw CurriculumLoadingError.invalidContent }
+    }
+
     enum CurriculumLoadingError: Error, LocalizedError {
+        case invalidContent
         case fileNotFound
         case decodingFailed(Error)
         
         var errorDescription: String? {
             switch self {
+            case .invalidContent: return "教材のIDまたは確認問題が不正です。"
             case .fileNotFound: return "Curriculum JSON file not found."
             case .decodingFailed(let error): return "Failed to decode curriculum data: \(error.localizedDescription)"
             }
