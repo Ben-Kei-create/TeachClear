@@ -47,6 +47,9 @@ struct AnswerHistoryContent: View {
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .center)
             } else {
+                Text("単元別の集計です。個別の回答内容は保存していません。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 ForEach(viewModel.lessonResults) { result in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(viewModel.lessonName(for: result))
@@ -73,6 +76,11 @@ struct AnswerHistoryContent: View {
                             }
                         }
                         
+                        if let next = viewModel.nextReviewDate(for: result) {
+                            Text("次回復習：\(next, formatter: DateFormatter.shortDate)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                         // Progress bar for score visualization
                         ProgressView(value: result.score)
                             .tint(result.score >= 0.8 ? .green : result.score >= 0.6 ? .orange : .red)

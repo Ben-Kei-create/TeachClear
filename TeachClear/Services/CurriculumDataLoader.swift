@@ -33,7 +33,10 @@ class JSONCurriculumDataLoader: CurriculumDataLoaderProtocol {
                   exercises.allSatisfy { exercise in
                       !exercise.question.isEmpty && !exercise.explanation.isEmpty &&
                       exercise.answers.count >= 2 && Set(exercise.answers).count == exercise.answers.count &&
-                      exercise.answers.indices.contains(exercise.correctIndex)
+                      exercise.answers.indices.contains(exercise.correctIndex) &&
+                      exercise.misconceptions.allSatisfy { key, value in
+                          exercise.answers.indices.contains(key) && key != exercise.correctIndex && !value.isEmpty
+                      }
                   }
               }) else { throw CurriculumLoadingError.invalidContent }
     }

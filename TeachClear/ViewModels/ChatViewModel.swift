@@ -9,6 +9,14 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         let answers: [String]
         let correctIndex: Int
         let explanation: String
+        var misconceptions: [Int: String] = [:]
+
+        func feedback(for answer: String) -> String? {
+            guard let index = answers.firstIndex(of: answer) else { return nil }
+            if index == correctIndex { return "正解：\(answers[correctIndex])。\n" + explanation }
+            let reason = misconceptions[index] ?? "選んだ答えと正解の違いを、次の解説で確認しましょう。"
+            return "不正解：\(answer)。\n正解：\(answers[correctIndex])。\n" + reason + "\n" + explanation
+        }
     }
     private let topic: PhysicsLesson
     private let exercises: [Exercise]
@@ -31,6 +39,12 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         "work_energy": [.init(question: "移動方向に一定の力 5 N が 3 m 働くとき仕事は？", answers: ["15 J", "8 J", "2 J"], correctIndex: 0, explanation: "W = Fx = 5 × 3 = 15 J です。"), .init(question: "質量 2 kg、速さ 3 m/s の物体の運動エネルギーは？", answers: ["6 J", "9 J", "18 J"], correctIndex: 1, explanation: "K = mv²/2 = 2 × 9 / 2 = 9 J です。")],
         "momentum": [.init(question: "質量 3 kg、速度 2 m/s の物体の運動量の大きさは？", answers: ["1.5 kg·m/s", "5 kg·m/s", "6 kg·m/s"], correctIndex: 2, explanation: "p = mv = 3 × 2 = 6 kg·m/s です。"), .init(question: "一定の合力 4 N が 2 s 働くとき力積は？", answers: ["8 N·s", "2 N·s", "6 N·s"], correctIndex: 0, explanation: "力積は FΔt = 4 × 2 = 8 N·s で、運動量の変化に等しいです。")],
         "energy_conservation": [.init(question: "空気抵抗なしで物体が落下すると何が起きる？", answers: ["力学的エネルギーが増加", "位置エネルギーが運動エネルギーへ移る", "運動エネルギーが減少"], correctIndex: 1, explanation: "重力による位置エネルギーの減少分だけ運動エネルギーが増加します。"), .init(question: "質量 1 kg、重力加速度 10 m/s²、基準面より 2 m 上の位置エネルギーは？", answers: ["5 J", "2 J", "20 J"], correctIndex: 2, explanation: "U = mgh = 1 × 10 × 2 = 20 J です。")],
+        "heat_capacity": [.init(question: "比熱 4.2 J/(g·K)、質量 100 g の水の温度を 2 K 上げるのに必要な熱量は？", answers: ["840 J", "420 J", "8.4 J"], correctIndex: 0, explanation: "Q = mcΔT = 100 × 4.2 × 2 = 840 J。熱損失は無視します。", misconceptions: [1: "温度変化 2 K を掛け忘れています。", 2: "水の質量 100 g を掛け忘れています。"]), .init(question: "同じ物質、同じ温度変化で質量を2倍にすると必要な熱量は？", answers: ["半分", "2倍", "変わらない"], correctIndex: 1, explanation: "Q = mcΔT。比熱と温度変化が同じなら熱量は質量に比例します。", misconceptions: [0: "質量と熱量は反比例ではありません。", 2: "比熱が同じでも質量によって熱容量が変わります。"])],
+        "thermal_equilibrium": [.init(question: "温度の異なる物体を接触させたとき、外部との熱交換がなければ正味の熱はどちらへ移る？", answers: ["低温から高温", "両方とも同じ量失う", "高温から低温"], correctIndex: 2, explanation: "自発的な正味の熱移動は高温側から低温側へ起こります。", misconceptions: [0: "自発的には逆向きの正味の熱移動は起こりません。", 1: "外部と熱交換しないなら片方の失った熱はもう片方が受け取ります。"]), .init(question: "二つの物体が熱平衡に達すると何が等しい？", answers: ["温度", "質量", "内部エネルギー"], correctIndex: 0, explanation: "熱平衡では温度が等しく、正味の熱移動がありません。", misconceptions: [1: "質量は熱平衡の条件ではありません。", 2: "内部エネルギーは質量や物質にも依存するため等しいとは限りません。"])],
+        "wave_speed": [.init(question: "波長 2 m、振動数 3 Hz の進行波の速さは？", answers: ["1.5 m/s", "5 m/s", "6 m/s"], correctIndex: 2, explanation: "v = fλ = 3 × 2 = 6 m/s です。", misconceptions: [0: "波長で振動数を割るのではなく掛けます。", 1: "振動数と波長は単位が異なり足せません。"]), .init(question: "速さ一定の媒質で振動数を2倍にすると波長は？", answers: ["2倍", "半分", "不変"], correctIndex: 1, explanation: "λ = v/f。速さが一定なら波長は振動数に反比例します。", misconceptions: [0: "速さが一定なら振動数が増えるほど波長は短くなります。", 2: "速さと振動数の両方で波長が決まります。"])],
+        "wave_reflection": [.init(question: "弦の固定端で波が反射するとき、変位の向きは？", answers: ["反転する", "同じ", "反射しない"], correctIndex: 0, explanation: "理想的な固定端では変位が常にゼロになるよう、反射波の変位が反転します。", misconceptions: [1: "同じ向きの反射では端の変位をゼロに保てません。", 2: "固定端でも波は反射します。"]), .init(question: "理想的な弦の自由端で反射するとき変位は？", answers: ["反転する", "消える", "反転しない"], correctIndex: 2, explanation: "自由端では変位が反転せず反射します。固定端との違いに注意しましょう。", misconceptions: [0: "反転するのは固定端の場合です。", 1: "理想的な自由端でも反射波は生じます。"])],
+        "ohms_law": [.init(question: "抵抗 3 Ω に電圧 6 V を加えると電流は？", answers: ["18 A", "2 A", "0.5 A"], correctIndex: 1, explanation: "I = V/R = 6/3 = 2 A。抵抗が一定とします。", misconceptions: [0: "電圧と抵抗を掛けるのではなく、電圧を抵抗で割ります。", 2: "抵抗を電圧で割ると逆数になります。"]), .init(question: "抵抗一定で電圧を2倍にすると電流は？", answers: ["2倍", "半分", "不変"], correctIndex: 0, explanation: "オームの法則に従う抵抗では I = V/R なので電流は電圧に比例します。", misconceptions: [1: "電流は電圧に反比例しません。", 2: "抵抗が一定でも電圧が変われば電流が変わります。"])],
+        "series_parallel": [.init(question: "2 Ω と 3 Ω を直列につなぐと合成抵抗は？", answers: ["1.2 Ω", "5 Ω", "6 Ω"], correctIndex: 1, explanation: "直列では合成抵抗 R = R₁ + R₂ = 2 + 3 = 5 Ω です。", misconceptions: [0: "1.2 Ω は並列の場合の合成抵抗です。", 2: "直列では抵抗の積でなく和を求めます。"]), .init(question: "6 Ω の抵抗を2本並列につなぐと合成抵抗は？", answers: ["12 Ω", "6 Ω", "3 Ω"], correctIndex: 2, explanation: "1/R = 1/6 + 1/6 = 1/3 より R = 3 Ω です。", misconceptions: [0: "12 Ω は直列の場合です。", 1: "電流の通り道が増えるため合成抵抗は一本より小さくなります。"])],
     ]
 
     func generateResponse(for messages: [ChatMessage], teacher: Teacher) async throws -> ChatMessage {
@@ -40,8 +54,8 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         let last = messages.last(where: { $0.sender == .student })
         let previous = messages.last(where: { $0.sender == .ai })
         if let last, let previous, let exercise = match(previous),
-           exercise.answers.contains(last.text) {
-            text = exercise.explanation + "\n次の確認問題も解いてみましょう。"
+           let feedback = exercise.feedback(for: last.text) {
+            text = feedback + "\n次の確認問題も解いてみましょう。"
             replies = ["再出題"]
         } else if let last, last.text != "再出題" {
             text = "このモードは収録教材の練習です。自由質問のAI回答には対応していません。再出題を選んで確認しましょう。"

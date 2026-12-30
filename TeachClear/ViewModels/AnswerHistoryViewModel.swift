@@ -11,7 +11,8 @@ class AnswerHistoryViewModel: ObservableObject {
 
     private let curriculumDataLoader: CurriculumDataLoaderProtocol // New dependency
     private let modelContext: ModelContext // New dependency
-    private var allLessons: [LessonData] = [] // Will be loaded from dataLoader
+    private var allLessons: [LessonData] = []
+    private var curriculumNames: [UUID: String] = [:]
 
     init(curriculumDataLoader: CurriculumDataLoaderProtocol = JSONCurriculumDataLoader(),
          modelContext: ModelContext // ModelContext must be injected
@@ -27,7 +28,11 @@ class AnswerHistoryViewModel: ObservableObject {
             do {
                 // Load all LessonData from SwiftData
                 let loadedLessons = try modelContext.fetch(FetchDescriptor<LessonData>()) 
-                self.allLessons = loadedLessons // Store all loaded lessons
+                self.allLessons = loadedLessons
+                let domains = try await curriculumDataLoader.loadCurriculum()
+                curriculumNames = Dictionary(uniqueKeysWithValues: domains.flatMap(\.units).flatMap(\.lessons).map {
+                    (LessonIdentity.resultID(for: $0.id), $0.title)
+                })
 
                 // Fetch all LessonResult from SwiftData
                 let results = try modelContext.fetch(FetchDescriptor<LessonResult>()) 
@@ -44,8 +49,12 @@ class AnswerHistoryViewModel: ObservableObject {
         }
     }
     
+    func nextReviewDate(for result: LessonResult) -> Date? {
+        allLessons.first { LessonIdentity.resultID(for: $0.physicsLesson.id) == result.id }?.nextReviewDate
+    }
+
     func lessonName(for result: LessonResult) -> String {
         // Find the corresponding PhysicsLesson title using result.id (which is physicsLesson.id)
-        return allLessons.first(where: { LessonIdentity.resultID(for: $0.physicsLesson.id) == result.id })?.physicsLesson.title ?? "不明なレッスン"
+        return allLessons.first(where: { LessonIdentity.resultID(for: $0.physicsLesson.id) == result.id })?.physicsLesson.title ?? curriculumNames[result.id] ?? "不明なレッスン"
     }
 }

@@ -84,7 +84,7 @@ extension TeachClearTests {
     @Test func bundledCurriculumCoversEveryExercise() async throws {
         let domains = try await JSONCurriculumDataLoader().loadCurriculum()
         let lessons = domains.flatMap(\.units).flatMap(\.lessons)
-        #expect(lessons.count == 10)
+        #expect(lessons.count == 16)
         for topic in lessons {
             let exercises = try #require(OfflinePhysicsTutorService.questionBank[topic.id])
             #expect(exercises.count == 2)
@@ -97,6 +97,10 @@ extension TeachClearTests {
                     #expect(tutor.checkCorrectness(userMessage: reply, previousAIMessage: question) == (answerIndex == exercise.correctIndex))
                     let explanation = try await tutor.generateResponse(for: [question, reply], teacher: .friendly)
                     #expect(explanation.text.contains(exercise.explanation))
+                    #expect(explanation.text.contains("正解：" + exercise.answers[exercise.correctIndex]))
+                    if let misconception = exercise.misconceptions[answerIndex] {
+                        #expect(explanation.text.contains(misconception))
+                    }
                     #expect(tutor.checkCorrectness(userMessage: reply, previousAIMessage: explanation) == nil)
                 }
                 let again = ChatMessage(id: UUID(), text: "再出題", sender: .student, tag: nil, timestamp: Date(), suggestedReplies: nil)

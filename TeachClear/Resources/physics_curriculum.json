@@ -83,5 +83,80 @@
         ]
       }
     ]
+  },
+  {
+    "id": "thermal",
+    "title": "熱力学",
+    "iconName": "thermometer.medium",
+    "units": [
+      {
+        "id": "heat_basics",
+        "title": "熱と温度",
+        "lessons": [
+          {
+            "id": "heat_capacity",
+            "title": "熱量と比熱",
+            "lessonDescription": "温度変化に必要な熱量の関係を学びます。",
+            "initialPrompt": "熱量と比熱について学びましょう。"
+          },
+          {
+            "id": "thermal_equilibrium",
+            "title": "熱平衡",
+            "lessonDescription": "熱の移動と熱平衡の条件を理解します。",
+            "initialPrompt": "熱平衡について学びましょう。"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "waves",
+    "title": "波動",
+    "iconName": "waveform",
+    "units": [
+      {
+        "id": "wave_basics",
+        "title": "波の基本",
+        "lessons": [
+          {
+            "id": "wave_speed",
+            "title": "波の速さ",
+            "lessonDescription": "波長・振動数・速さの関係を学びます。",
+            "initialPrompt": "波の速さについて学びましょう。"
+          },
+          {
+            "id": "wave_reflection",
+            "title": "波の反射",
+            "lessonDescription": "固定端と自由端の反射の違いを考えます。",
+            "initialPrompt": "波の反射について学びましょう。"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "electromagnetism",
+    "title": "電磁気",
+    "iconName": "bolt.fill",
+    "units": [
+      {
+        "id": "electric_basics",
+        "title": "電流と回路",
+        "lessons": [
+          {
+            "id": "ohms_law",
+            "title": "オームの法則",
+            "lessonDescription": "電圧・電流・抵抗の関係を学びます。",
+            "initialPrompt": "オームの法則について学びましょう。"
+          },
+          {
+            "id": "series_parallel",
+            "title": "直列・並列回路",
+            "lessonDescription": "抵抗のつなぎ方による電流と電圧の違いを学びます。",
+            "initialPrompt": "直列・並列回路について学びましょう。"
+          }
+        ]
+      }
+    ]
   }
 ]
