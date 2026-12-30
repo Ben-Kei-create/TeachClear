@@ -27,6 +27,7 @@ class JSONCurriculumDataLoader: CurriculumDataLoaderProtocol {
               Set(units.map(\.id)).count == units.count,
               Set(lessons.map(\.id)).count == lessons.count,
               Set(lessons.map(\.id)) == Set(bank.keys),
+              LessonGuide.isValid(LessonGuide.catalog, lessonIDs: Set(lessons.map(\.id))),
               lessons.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && !$0.initialPrompt.isEmpty }),
               bank.values.allSatisfy({ exercises in
                   exercises.count >= 2 && Set(exercises.map(\.question)).count == exercises.count &&

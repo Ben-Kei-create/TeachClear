@@ -165,3 +165,26 @@ extension TeachClearTests {
         #expect(try upgraded.mainContext.fetch(FetchDescriptor<PracticeAttempt>()).isEmpty)
     }
 }
+
+extension TeachClearTests {
+    @Test func guidesCoverEveryLessonWithoutCycles() async throws {
+        let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+        let ids = Set(domains.flatMap(\.units).flatMap(\.lessons).map(\.id))
+        #expect(LessonGuide.isValid(LessonGuide.catalog, lessonIDs: ids))
+        #expect(LessonGuide.catalog["ohms_law"]?.formula == "V = IR")
+        #expect(LessonGuide.catalog["series_parallel"]?.prerequisites == ["ohms_law"])
+        #expect(LessonGuide.catalog["newton_second_law"]?.prerequisites.contains("force_composition") == true)
+    }
+
+    @Test func guideValidationRejectsMissingAndCyclicPrerequisites() {
+        func guide(_ prerequisites: [String]) -> LessonGuide {
+            LessonGuide(objective: "goal", principle: "principle", formula: nil,
+                        conditions: "conditions", prerequisites: prerequisites)
+        }
+        #expect(LessonGuide.isValid(["a": guide([]), "b": guide(["a"])], lessonIDs: ["a", "b"]))
+        #expect(!LessonGuide.isValid(["a": guide(["b"]), "b": guide(["a"])], lessonIDs: ["a", "b"]))
+        #expect(!LessonGuide.isValid(["a": guide(["a"])], lessonIDs: ["a"]))
+        #expect(!LessonGuide.isValid(["a": guide(["missing"])], lessonIDs: ["a"]))
+        #expect(!LessonGuide.isValid(["a": guide([])], lessonIDs: ["a", "b"]))
+    }
+}
