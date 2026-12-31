@@ -63,3 +63,8 @@
 - Roadmap 61/62/63/66: shows per-domain and overall counts of attempted topics, scheduled-review completions and weighted historical answer accuracy. Distinguishes unanswered (no score) from 0% correct and excludes retired topics; denominators are the current curriculum, not the number of persisted rows.
 - Domain cards select a domain filter, and all, unattempted, in-progress, due and completed filters link directly to lesson detail. Explicitly labels review completion and accuracy separately instead of suggesting broad mastery. Stable StateObject avoids reloading on every redraw; uses one fetch per model and cached topic rows.
 - Added pure metrics tests for weighted accuracy, unattempted and zero scores, duplicate IDs, retired records and impossible historical counts. No model schema or stored record change. Source/diff checks pass; prior cumulative CI success, this tranche requires fresh simulator CI.
+
+## Searchable, open curriculum
+- Roadmap 23/54/64/79 (partial): curriculum is searchable by Japanese concept, formula, domain/unit and authored explanatory conditions, with width/case normalization and direct lesson links. Multi-term matching stays in the bundled curriculum and does not index learner data.
+- Reduces domain→unit→lesson navigation to domain→grouped lessons, showing authored formulas and actual persisted status (unanswered, in progress, due, completed), preserving free choice. Error retry and duplicate-load guard; no schema/storage mutation.
+- Tests search relations and fullwidth formula matching, domain+concept query, empty and unmatched results and duplicate absence. Prior CI 1a7517f passed; new simulator CI pending. Local source/diff checks passed.

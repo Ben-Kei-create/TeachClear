@@ -400,3 +400,22 @@ extension TeachClearTests {
         #expect(metrics.accuracy == 1)
     }
 }
+
+extension TeachClearTests {
+    @Test func curriculumSearchMatchesConceptFormulaAndDomain() async throws {
+        let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+        let formula = CurriculumSearch.search("V=IR", domains: domains)
+        #expect(formula.map(\.id).contains("ohms_law"))
+        let width = CurriculumSearch.search("Ｖ＝ＩＲ", domains: domains)
+        #expect(width.map(\.id) == formula.map(\.id))
+        let concept = CurriculumSearch.search("電磁気 並列", domains: domains)
+        #expect(concept.map(\.id) == ["series_parallel"])
+        let conditions = CurriculumSearch.search("空気抵抗", domains: domains)
+        #expect(conditions.map(\.id).contains("free_fall"))
+        #expect(CurriculumSearch.search("該当なしXYZ", domains: domains).isEmpty)
+        #expect(CurriculumSearch.search("  ", domains: domains).isEmpty)
+        let electricity = CurriculumSearch.search("電磁気", domains: domains)
+        #expect(Set(electricity.map(\.id)).count == electricity.count)
+        #expect(Set(electricity.map(\.id)) == ["ohms_law", "series_parallel"])
+    }
+}

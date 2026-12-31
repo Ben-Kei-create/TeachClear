@@ -11,10 +11,10 @@ class CurriculumViewModel: ObservableObject {
 
     init(dataLoader: CurriculumDataLoaderProtocol = JSONCurriculumDataLoader()) {
         self.dataLoader = dataLoader
-        loadCurriculum()
     }
 
     func loadCurriculum() {
+        guard !isLoading else { return }
         isLoading = true
         Task {
             do {
