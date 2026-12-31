@@ -366,3 +366,37 @@ extension TeachClearTests {
         #expect(reopened.load(lessonID: "ohms_law") == "電気のノート")
     }
 }
+
+extension TeachClearTests {
+    @Test func progressMetricsSeparateUnansweredCompletionAndWeightedAccuracy() {
+        typealias Evidence = ProgressMetrics.Evidence
+        let evidence = [
+            Evidence(topicID: "a", completed: true, totalAnswers: 10, correctAnswers: 9),
+            Evidence(topicID: "b", completed: false, totalAnswers: 2, correctAnswers: 0),
+            Evidence(topicID: "retired", completed: true, totalAnswers: 100, correctAnswers: 100)
+        ]
+        let metrics = ProgressMetrics.summarize(topicIDs: ["a", "b", "c", "c"], evidence: evidence)
+        #expect(metrics.totalLessons == 3)
+        #expect(metrics.attemptedLessons == 2)
+        #expect(metrics.completedLessons == 1)
+        #expect(metrics.totalAnswers == 12)
+        #expect(metrics.correctAnswers == 9)
+        #expect(metrics.accuracy == 0.75)
+        #expect(abs(metrics.completion - 1.0 / 3.0) < 0.001)
+        let unattempted = ProgressMetrics.summarize(topicIDs: ["c"], evidence: evidence)
+        #expect(unattempted.accuracy == nil)
+        #expect(unattempted.attemptedLessons == 0)
+        #expect(ProgressMetrics.summarize(topicIDs: ["b"], evidence: evidence).accuracy == 0)
+    }
+
+    @Test func progressMetricsClampMalformedHistoricalCounts() {
+        let evidence = [
+            ProgressMetrics.Evidence(topicID: "a", completed: false, totalAnswers: 2, correctAnswers: 9),
+            ProgressMetrics.Evidence(topicID: "b", completed: false, totalAnswers: -1, correctAnswers: -3)
+        ]
+        let metrics = ProgressMetrics.summarize(topicIDs: ["a", "b"], evidence: evidence)
+        #expect(metrics.totalAnswers == 2)
+        #expect(metrics.correctAnswers == 2)
+        #expect(metrics.accuracy == 1)
+    }
+}
