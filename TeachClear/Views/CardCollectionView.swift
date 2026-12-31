@@ -4,38 +4,62 @@ import SwiftData // Import SwiftData
 
 struct CardCollectionView: View {
     @Environment(\.modelContext) private var modelContext
-    @State private var selectedCardType: CardType = .formula
     @State private var viewModel: CardCollectionViewModel?
-    
-    var body: some View {
-        VStack {
-            if let viewModel = viewModel {
-                Picker("カードタイプ", selection: $selectedCardType) {
-                    ForEach(CardType.allCases, id: \.self) { type in
-                        Text(type.rawValue).tag(type)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
 
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                        ForEach(viewModel.cards(ofType: selectedCardType)) { card in
-                            CardView(card: card)
-                        }
-                    }
-                    .padding()
-                }
-            } else {
-                ProgressView("読み込み中...")
-            }
+    var body: some View {
+        Group {
+            if let viewModel { CardCollectionContent(viewModel: viewModel) }
+            else { ProgressView("読み込み中...") }
         }
         .navigationTitle("カードコレクション")
         .onAppear {
-            if viewModel == nil {
-                viewModel = CardCollectionViewModel(modelContext: modelContext)
+            if viewModel == nil { viewModel = CardCollectionViewModel(modelContext: modelContext) }
+            else { viewModel?.loadCards() }
+        }
+    }
+}
+
+struct CardCollectionContent: View {
+    @ObservedObject var viewModel: CardCollectionViewModel
+    @State private var selectedCardType: CardType = .formula
+    @State private var unlockedOnly = false
+
+    var body: some View {
+        VStack {
+            Text("獲得済み \(viewModel.unlockedCards.count) / \(viewModel.allCards.count)")
+                .font(.headline)
+            Picker("カードタイプ", selection: $selectedCardType) {
+                ForEach(CardType.allCases, id: \.self) { type in
+                    Text(type.rawValue).tag(type)
+                }
+            }
+            .pickerStyle(.segmented)
+            Toggle("獲得済みのみ", isOn: $unlockedOnly)
+                .padding(.horizontal)
+            if viewModel.isLoading { ProgressView() }
+            else if let error = viewModel.errorMessage {
+                Text(error).foregroundStyle(.red)
+                Button("再試行") { viewModel.loadCards() }
+            } else {
+                List {
+                    ForEach(viewModel.cards(ofType: selectedCardType).filter { !unlockedOnly || $0.isUnlocked }) { card in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(card.name, systemImage: card.isUnlocked ? "checkmark.seal.fill" : "lock")
+                                .font(.headline)
+                            if card.isUnlocked {
+                                if let formula = card.formulaText { Text(formula).font(.title3.monospaced()) }
+                                Text(card.cardDescription)
+                            } else {
+                                Text(CardService.requirement(for: card)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                }
+                .refreshable { viewModel.loadCards() }
             }
         }
+        .padding(.top)
     }
 }
 
@@ -92,5 +116,6 @@ struct CardCollectionView_Previews: PreviewProvider {
         NavigationView {
             CardCollectionView()
         }
+        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self], inMemory: true)
     }
 }

@@ -205,9 +205,8 @@ class ChatViewModel: ObservableObject {
                                 reminderScheduler.scheduleReviewReminder(for: saved.lesson, at: reviewTime)
                             }
                         }
-                        if correct, let unlockedCard = cardService.tryUnlockCardBasedOnPerformance(
-                            isCorrect: true, totalQuestions: saved.result.totalQuestions) {
-                            acquiredCard = unlockedCard
+                        if let unlockedCards = try? cardService.refreshEarnedCards(), let card = unlockedCards.first {
+                            acquiredCard = card
                         }
                         let review = saved.lesson.nextReviewDate.map { "次回復習：\($0.formatted(date: .abbreviated, time: .omitted))" } ?? "予定された復習を完了しました。"
                         messages.append(ChatMessage(id: UUID(), text: review,

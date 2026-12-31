@@ -250,3 +250,44 @@ extension TeachClearTests {
                 QuestionCoverage(total: 3, attempted: 0, correct: 0))
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func stableCardsPreserveLegacyUnlockWithoutDuplicatingCatalog() throws {
+        let container = try ModelContainer(for: Card.self, LessonResult.self, PracticeAttempt.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let old = Card(id: UUID(), name: "オームの法則", type: .formula, rarity: 2,
+                       imageName: nil, cardDescription: "legacy", formulaText: "V=IR", isUnlocked: true)
+        container.mainContext.insert(old)
+        try container.mainContext.save()
+        let service = CardService(modelContext: container.mainContext)
+        let first = try service.synchronizeCatalog()
+        let second = try CardService(modelContext: container.mainContext).synchronizeCatalog()
+        #expect(first.map(\.id) == second.map(\.id))
+        #expect(first.count == 9)
+        #expect(first.first(where: { $0.name == "オームの法則" })?.isUnlocked == true)
+        #expect(try container.mainContext.fetch(FetchDescriptor<Card>()).count == 10)
+    }
+
+    @MainActor @Test func cardsRequireDistinctCorrectQuestionsAndRealDays() throws {
+        let questions = try #require(OfflinePhysicsTutorService.questionBank["ohms_law"])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let today = calendar.startOfDay(for: Date())
+        func attempt(_ index: Int, _ date: Date, correct: Bool = true) -> PracticeAttempt {
+            let exercise = questions[index]
+            return PracticeAttempt(topicID: "ohms_law", question: exercise.question,
+                selectedAnswer: exercise.answers[correct ? exercise.correctIndex : (exercise.correctIndex + 1) % exercise.answers.count],
+                correctAnswer: exercise.answers[exercise.correctIndex], explanation: exercise.explanation,
+                isCorrect: correct, answeredAt: date)
+        }
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let earlier = try #require(calendar.date(byAdding: .day, value: -2, to: today))
+        let same = [attempt(0, earlier), attempt(0, yesterday), attempt(0, today)]
+        #expect(!CardService.earnedKeys(attempts: same, results: [], calendar: calendar).contains("ohm_law"))
+        #expect(CardService.earnedKeys(attempts: same, results: [], calendar: calendar).contains("three_days"))
+        let different = same + [attempt(1, today)]
+        #expect(CardService.earnedKeys(attempts: different, results: [], calendar: calendar).contains("ohm_law"))
+        let incorrect = different + [attempt(1, today.addingTimeInterval(1), correct: false)]
+        #expect(!CardService.earnedKeys(attempts: incorrect, results: [], calendar: calendar).contains("ohm_law"))
+    }
+}

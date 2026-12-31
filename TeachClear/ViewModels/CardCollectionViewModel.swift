@@ -25,8 +25,8 @@ class CardCollectionViewModel: ObservableObject {
         isLoading = true
         Task {
             do {
-                // Fetch all cards from SwiftData
-                allCards = try modelContext.fetch(FetchDescriptor<Card>()) 
+                _ = try cardService.refreshEarnedCards()
+                allCards = cardService.allCards
                 unlockedCards = allCards.filter { $0.isUnlocked }
                 errorMessage = nil
             } catch {
@@ -39,6 +39,6 @@ class CardCollectionViewModel: ObservableObject {
     
     // Example: Filter cards by type
     func cards(ofType type: CardType) -> [Card] {
-        return allCards.filter { $0.type == type && $0.isUnlocked }
+        return allCards.filter { $0.type == type }
     }
 }

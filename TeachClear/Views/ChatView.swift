@@ -33,6 +33,15 @@ struct ChatContentView: View {
 
     var body: some View {
         VStack {
+            if let card = viewModel.acquiredCard {
+                HStack {
+                    Label("カード獲得："+card.name, systemImage: "checkmark.seal.fill")
+                    Spacer()
+                    Button("閉じる") { viewModel.clearAcquiredCard() }
+                }
+                .font(.caption)
+                .padding(.horizontal)
+            }
             if viewModel.isOfflinePractice {
                 Label("端末内の練習教材（AI通信なし）", systemImage: "book")
                     .font(.caption).foregroundStyle(.secondary)
