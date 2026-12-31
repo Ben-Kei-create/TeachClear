@@ -225,10 +225,9 @@ class ChatViewModel: ObservableObject {
                         if UserDefaults.standard.bool(forKey: "teachclear.notifications.enabled"),
                            let due = saved.lesson.nextReviewDate {
                             let defaults = UserDefaults.standard
-                            var components = Calendar.current.dateComponents([.year, .month, .day], from: due)
-                            components.hour = defaults.object(forKey: "teachclear.notifications.hour") as? Int ?? 19
-                            components.minute = defaults.object(forKey: "teachclear.notifications.minute") as? Int ?? 0
-                            if let reviewTime = Calendar.current.date(from: components), reviewTime > Date() {
+                            let hour = defaults.object(forKey: "teachclear.notifications.hour") as? Int ?? 19
+                            let minute = defaults.object(forKey: "teachclear.notifications.minute") as? Int ?? 0
+                            if let reviewTime = ReviewReminderDate.next(due: due, hour: hour, minute: minute) {
                                 reminderScheduler.scheduleReviewReminder(for: saved.lesson, at: reviewTime)
                             }
                         }

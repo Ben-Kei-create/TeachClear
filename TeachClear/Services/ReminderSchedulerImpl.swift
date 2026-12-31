@@ -5,8 +5,14 @@ import UserNotifications
 class ReminderSchedulerImpl: ReminderScheduler {
     private let notificationCenter = UNUserNotificationCenter.current()
 
-    func requestAuthorization() async throws {
-        try await notificationCenter.requestAuthorization(options: [.alert, .badge, .sound])
+    func requestAuthorization() async throws -> Bool {
+        return try await notificationCenter.requestAuthorization(options: [.alert, .badge, .sound])
+    }
+
+    func isAuthorized() async -> Bool {
+        let settings = await notificationCenter.notificationSettings()
+        return settings.authorizationStatus == .authorized ||
+            settings.authorizationStatus == .provisional || settings.authorizationStatus == .ephemeral
     }
 
     func scheduleDailyReminder(at components: DateComponents) {

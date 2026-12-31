@@ -469,3 +469,67 @@ extension TeachClearTests {
         #expect(LearningAssessment.startingQuestionIndex(questions: questions, attempts: wrong + [attempt("q3", true, 1)], fallback: 0) == 1)
     }
 }
+
+private final class ReminderSchedulerSpy: ReminderScheduler {
+    var allow = false
+    var authorizationRequests = 0
+    var dailySchedules = 0
+    var reviewSchedules = 0
+    var cancellations = 0
+
+    func requestAuthorization() async throws -> Bool { authorizationRequests += 1; return allow }
+    func isAuthorized() async -> Bool { allow }
+    func scheduleDailyReminder(at components: DateComponents) { dailySchedules += 1 }
+    func scheduleReviewReminder(for lesson: LessonData, at date: Date) { reviewSchedules += 1 }
+    func cancelReminder(identifier: String) {}
+    func cancelAll() { cancellations += 1 }
+}
+
+extension TeachClearTests {
+    @Test func reviewReminderDateIsFutureOnlyAndRespectsLocalCalendar() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 15)))
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        #expect(ReviewReminderDate.next(due: today, hour: 14, minute: 0, now: now, calendar: calendar) == nil)
+        #expect(ReviewReminderDate.next(due: yesterday, hour: 19, minute: 0, now: now, calendar: calendar) == nil)
+        let next = try #require(ReviewReminderDate.next(due: tomorrow, hour: 19, minute: 30, now: now, calendar: calendar))
+        #expect(calendar.component(.hour, from: next) == 19)
+        #expect(calendar.component(.minute, from: next) == 30)
+        #expect(calendar.isDate(next, inSameDayAs: tomorrow))
+    }
+
+    @MainActor @Test func notificationPermissionDenialAndSettingsPersistence() async throws {
+        let suite = "teachclear.tests.settings." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let spy = ReminderSchedulerSpy()
+        let settings = SettingsViewModel(reminderScheduler: spy, defaults: defaults)
+        #expect(spy.authorizationRequests == 0)
+        await settings.setNotificationsEnabled(true, lessons: [])
+        #expect(!settings.notificationEnabled)
+        #expect(spy.dailySchedules == 0)
+        #expect(settings.notificationMessage != nil)
+        spy.allow = true
+        let topic = PhysicsLesson(id: "force_balance", title: "力のつり合い", lessonDescription: nil, initialPrompt: "")
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: Date()))
+        let lesson = LessonData(id: UUID(), name: topic.title, progress: 0.2, isCompleted: false,
+                                physicsLesson: topic, lastStudied: Date(), reviewLevel: 1, nextReviewDate: tomorrow)
+        await settings.setNotificationsEnabled(true, lessons: [lesson])
+        #expect(settings.notificationEnabled)
+        #expect(spy.dailySchedules == 1)
+        #expect(spy.reviewSchedules == 1)
+        settings.appTheme = .dark
+        settings.selectedTeacher = .logical
+        let reopened = SettingsViewModel(reminderScheduler: spy, defaults: defaults)
+        #expect(reopened.appTheme == .dark)
+        #expect(reopened.selectedTeacher == .logical)
+        spy.allow = false
+        await settings.refreshNotifications(lessons: [lesson])
+        #expect(!settings.notificationEnabled)
+        #expect(spy.dailySchedules == 1)
+        #expect(!defaults.bool(forKey: "teachclear.notifications.enabled"))
+    }
+}

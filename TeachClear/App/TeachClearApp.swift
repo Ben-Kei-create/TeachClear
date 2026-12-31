@@ -10,6 +10,7 @@ struct TeachClearApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(settingsViewModel)
                 // Apply the preferred color scheme based on user's setting
                 .preferredColorScheme(settingsViewModel.appTheme.colorScheme)
         }
