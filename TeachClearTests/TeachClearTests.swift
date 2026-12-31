@@ -291,3 +291,44 @@ extension TeachClearTests {
         #expect(!CardService.earnedKeys(attempts: incorrect, results: [], calendar: calendar).contains("ohm_law"))
     }
 }
+
+extension TeachClearTests {
+    @Test func numericalPracticeValidatesUnitsAndLimits() throws {
+        let rule = NumericPracticeRule(value: 2, unit: "A", tolerance: 0.001)
+        for input in ["2 A", "2.0001A", "２ Ａ", "2e0 A"] {
+            let parsed = try #require(rule.parse(input))
+            #expect(rule.isCorrect(parsed))
+        }
+        let incorrect = try #require(rule.parse("2.1 A"))
+        #expect(!rule.isCorrect(incorrect))
+        for input in ["2", "2 V", "2 A extra", "NaN A", "1e999 A", "my name 2 A"] {
+            #expect(rule.parse(input) == nil)
+        }
+        let acceleration = NumericPracticeRule(value: 3, unit: "m/s²", tolerance: 0.001)
+        #expect(acceleration.parse("3 m/s^2")?.value == 3)
+    }
+
+    @Test func numericResponseRetriesWithoutScoringAndCanonicalizesCorrectAnswers() async throws {
+        let topic = PhysicsLesson(id: "ohms_law", title: "オームの法則", lessonDescription: nil, initialPrompt: "")
+        let tutor = OfflinePhysicsTutorService(topic: topic)
+        let question = try await tutor.generateResponse(for: [], teacher: .friendly)
+        #expect(tutor.numericRule(for: question)?.unit == "A")
+        func reply(_ text: String) -> ChatMessage {
+            .init(id: UUID(), text: text, sender: .student, tag: nil, timestamp: Date(), suggestedReplies: nil)
+        }
+        let invalid = reply("2 V")
+        #expect(tutor.selection(userMessage: invalid, previousAIMessage: question) == nil)
+        let retry = try await tutor.generateResponse(for: [question, invalid], teacher: .friendly)
+        #expect(retry.text.hasPrefix(OfflinePhysicsTutorService.numericRetryPrefix))
+        let valid = reply("2.0 A")
+        let record = try #require(tutor.selection(userMessage: valid, previousAIMessage: retry))
+        #expect(record.selectedAnswer == "2 A")
+        #expect(record.isCorrect)
+        let wrong = try #require(tutor.selection(userMessage: reply("5 A"), previousAIMessage: retry))
+        #expect(!wrong.isCorrect)
+        #expect(wrong.explanation.contains("I = V/R"))
+        let feedback = try await tutor.generateResponse(for: [question, invalid, retry, valid], teacher: .friendly)
+        let next = try await tutor.generateResponse(for: [question, invalid, retry, valid, feedback, reply("再出題")], teacher: .friendly)
+        #expect(next.text.contains("抵抗一定で電圧を2倍"))
+    }
+}

@@ -22,7 +22,15 @@ class JSONCurriculumDataLoader: CurriculumDataLoaderProtocol {
         let units = domains.flatMap(\.units)
         let lessons = units.flatMap(\.lessons)
         let bank = OfflinePhysicsTutorService.questionBank
-        guard !domains.isEmpty, !units.isEmpty, !lessons.isEmpty,
+        let allExercises = bank.values.flatMap { $0 }
+        let numericRulesValid = NumericPracticeRule.catalog.allSatisfy { question, rule in
+            let matches = allExercises.filter { $0.question == question }
+            guard matches.count == 1, let exercise = matches.first,
+                  exercise.answers.indices.contains(exercise.correctIndex),
+                  let parsed = rule.parse(exercise.answers[exercise.correctIndex]) else { return false }
+            return rule.isCorrect(parsed)
+        }
+        guard numericRulesValid, !domains.isEmpty, !units.isEmpty, !lessons.isEmpty,
               Set(domains.map(\.id)).count == domains.count,
               Set(units.map(\.id)).count == units.count,
               Set(lessons.map(\.id)).count == lessons.count,

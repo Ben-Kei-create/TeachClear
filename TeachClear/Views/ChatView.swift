@@ -50,7 +50,7 @@ struct ChatContentView: View {
                 ScrollViewReader { proxy in
                     VStack(spacing: 12) {
                         ForEach(viewModel.messages) { message in
-                            MessageView(message: message) { replyText in
+                            MessageView(message: message, numericRule: message.id == viewModel.messages.last?.id ? viewModel.numericRule : nil) { replyText in
                                 viewModel.sendMessage(text: replyText)
                             }
                             .id(message.id)
@@ -124,6 +124,8 @@ struct ChatContentView: View {
 
 struct MessageView: View {
     let message: ChatMessage
+    var numericRule: NumericPracticeRule? = nil
+    @State private var showChoices = false
     let onReplyTapped: (String) -> Void
 
     var body: some View {
@@ -141,7 +143,14 @@ struct MessageView: View {
             .frame(maxWidth: .infinity, alignment: message.sender == .student ? .trailing : .leading)
 
             // Suggested Replies - now always shown below the message bubble
-            if let replies = message.suggestedReplies, !replies.isEmpty {
+            if let rule = numericRule {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("単位 \(rule.unit) で数値を入力して解答できます。").font(.caption)
+                    Button(showChoices ? "選択肢を隠す" : "選択肢を見る") { showChoices.toggle() }
+                        .buttonStyle(.bordered)
+                }
+            }
+            if let replies = message.suggestedReplies, !replies.isEmpty, numericRule == nil || showChoices {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(replies, id: \.self) { reply in
                         Button(action: { onReplyTapped(reply) }) {
@@ -186,7 +195,7 @@ struct ChatInputView: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            TextField("メッセージを入力...", text: $inputText, axis: .vertical)
+            TextField(viewModel.numericRule.map { "数値と単位（例：1.5 " + $0.unit + "）" } ?? "メッセージを入力...", text: $inputText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...5)
 

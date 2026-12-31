@@ -18,6 +18,8 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
             return "不正解：\(answer)。\n正解：\(answers[correctIndex])。\n" + reason + "\n" + explanation
         }
     }
+    static let numericRetryPrefix = "数値と指定された単位を入力してください（例：1.5 N）。この入力は採点していません。\n"
+
     private let topic: PhysicsLesson
     private let exercises: [Exercise]
     private let startingIndex: Int
@@ -53,15 +55,18 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         var replies: [String]?
         let last = messages.last(where: { $0.sender == .student })
         let previous = messages.last(where: { $0.sender == .ai })
-        if let last, let previous, let exercise = match(previous),
-           let feedback = exercise.feedback(for: last.text) {
-            text = feedback + "\n次の確認問題も解いてみましょう。"
+        if let last, let previous, let selection = selection(userMessage: last, previousAIMessage: previous) {
+            text = selection.explanation + "\n次の確認問題も解いてみましょう。"
             replies = ["再出題"]
+        } else if let last, last.text != "再出題", let previous, let exercise = match(previous),
+                  NumericPracticeRule.catalog[exercise.question] != nil {
+            text = Self.numericRetryPrefix + topic.title + "\n" + exercise.question
+            replies = exercise.answers
         } else if let last, last.text != "再出題" {
             text = "このモードは収録教材の練習です。自由質問のAI回答には対応していません。再出題を選んで確認しましょう。"
             replies = ["再出題"]
         } else if !exercises.isEmpty {
-            let shown = messages.filter { $0.sender == .ai && match($0) != nil }.count
+            let shown = messages.filter { $0.sender == .ai && !$0.text.hasPrefix(Self.numericRetryPrefix) && match($0) != nil }.count
             let exercise = exercises[(startingIndex % exercises.count + shown % exercises.count) % exercises.count]
             text = topic.title + "\n" + exercise.question
             replies = exercise.answers
@@ -72,21 +77,38 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
     }
 
     private func match(_ message: ChatMessage) -> Exercise? {
-        exercises.first { message.text == topic.title + "\n" + $0.question }
+        exercises.first {
+            let prompt = topic.title + "\n" + $0.question
+            return message.text == prompt || message.text == Self.numericRetryPrefix + prompt
+        }
     }
 
     func selection(userMessage: ChatMessage, previousAIMessage: ChatMessage) -> PracticeSelection? {
-        guard let exercise = match(previousAIMessage),
-              let feedback = exercise.feedback(for: userMessage.text) else { return nil }
-        return PracticeSelection(question: exercise.question, selectedAnswer: userMessage.text,
-                                 correctAnswer: exercise.answers[exercise.correctIndex], explanation: feedback)
+        guard let exercise = match(previousAIMessage) else { return nil }
+        let correct = exercise.answers[exercise.correctIndex]
+        if let feedback = exercise.feedback(for: userMessage.text) {
+            return PracticeSelection(question: exercise.question, selectedAnswer: userMessage.text,
+                                     correctAnswer: correct, explanation: feedback)
+        }
+        guard let rule = NumericPracticeRule.catalog[exercise.question],
+              let parsed = rule.parse(userMessage.text) else { return nil }
+        let isCorrect = rule.isCorrect(parsed)
+        let answer = isCorrect ? correct : parsed.canonical
+        let feedback = isCorrect ? exercise.feedback(for: correct)! :
+            "不正解：\(answer)。\n正解：\(correct)。\n" + exercise.explanation
+        return PracticeSelection(question: exercise.question, selectedAnswer: answer,
+                                 correctAnswer: correct, explanation: feedback)
     }
 
     func checkCorrectness(userMessage: ChatMessage, previousAIMessage: ChatMessage) -> Bool? {
-        guard let exercise = match(previousAIMessage),
-              exercise.answers.contains(userMessage.text) else { return nil }
-        return userMessage.text == exercise.answers[exercise.correctIndex]
+        selection(userMessage: userMessage, previousAIMessage: previousAIMessage)?.isCorrect
     }
+
+    func numericRule(for message: ChatMessage) -> NumericPracticeRule? {
+        guard let exercise = match(message) else { return nil }
+        return NumericPracticeRule.catalog[exercise.question]
+    }
+
 }
 
 // --- ChatViewModel ---
@@ -139,6 +161,12 @@ class ChatViewModel: ObservableObject {
     }
     
     var isOfflinePractice: Bool { aiService is OfflinePhysicsTutorService }
+
+    var numericRule: NumericPracticeRule? {
+        guard !isAITyping, let service = aiService as? OfflinePhysicsTutorService,
+              let message = messages.last, message.sender == .ai else { return nil }
+        return service.numericRule(for: message)
+    }
 
     func startLesson() {
         guard !isAITyping else { return }
