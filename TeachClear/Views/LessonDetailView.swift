@@ -110,7 +110,7 @@ struct LessonDetailView: View {
                 }
                 .buttonStyle(.bordered)
 
-                Text("正解した初回学習と予定された復習で進捗が上がります。繰り返し解いても、復習日より前には進捗は増えません。")
+                Text("正解した初回学習と予定された復習で進捗が上がります。最終復習は現行の確認問題すべてで最新回答が正解になると完了します。復習日より前の繰り返しで進捗は増えません。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 

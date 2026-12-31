@@ -419,3 +419,53 @@ extension TeachClearTests {
         #expect(Set(electricity.map(\.id)) == ["ohms_law", "series_parallel"])
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func finalReviewRequiresCurrentDistinctCorrectQuestions() throws {
+        let container = try ModelContainer(for: LessonData.self, LessonResult.self, PracticeAttempt.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let topic = PhysicsLesson(id: "ohms_law", title: "オームの法則", lessonDescription: nil, initialPrompt: "")
+        let questions = try #require(OfflinePhysicsTutorService.questionBank[topic.id])
+        let today = Calendar.current.startOfDay(for: Date())
+        let lesson = LessonData(id: LessonIdentity.resultID(for: topic.id), name: topic.title,
+                                progress: 0.8, isCompleted: false, physicsLesson: topic,
+                                lastStudied: today, reviewLevel: 4, nextReviewDate: today)
+        container.mainContext.insert(lesson)
+        try container.mainContext.save()
+        let assessment = LearningAssessment(context: container.mainContext)
+        func selection(_ index: Int) -> PracticeSelection {
+            let exercise = questions[index]
+            return PracticeSelection(question: exercise.question, selectedAnswer: exercise.answers[exercise.correctIndex],
+                                     correctAnswer: exercise.answers[exercise.correctIndex], explanation: exercise.explanation)
+        }
+        for offset in 0...2 {
+            let result = try assessment.record(topic: topic, correct: true, selection: selection(0),
+                                               now: today.addingTimeInterval(Double(offset)))
+            #expect(result.needsCoverage)
+            #expect(result.lesson.reviewLevel == 4)
+            #expect(!result.lesson.isCompleted)
+            #expect(result.lesson.nextReviewDate == today)
+        }
+        _ = try assessment.record(topic: topic, correct: true, selection: selection(1), now: today.addingTimeInterval(3))
+        let final = try assessment.record(topic: topic, correct: true, selection: selection(2), now: today.addingTimeInterval(4))
+        #expect(final.lesson.isCompleted)
+        #expect(final.lesson.progress == 1)
+        #expect(final.lesson.nextReviewDate == nil)
+        #expect(final.result.totalQuestions == 5)
+        #expect(!final.needsCoverage)
+    }
+
+    @MainActor @Test func reviewQuestionPriorityPrefersUnresolvedThenUnseen() {
+        let now = Date()
+        func attempt(_ question: String, _ correct: Bool, _ offset: TimeInterval = 0) -> PracticeAttempt {
+            PracticeAttempt(topicID: "topic", question: question, selectedAnswer: correct ? "A" : "B",
+                            correctAnswer: "A", explanation: "reason", isCorrect: correct, answeredAt: now.addingTimeInterval(offset))
+        }
+        let questions = ["q1", "q2", "q3"]
+        #expect(LearningAssessment.startingQuestionIndex(questions: questions, attempts: [], fallback: 2) == 0)
+        #expect(LearningAssessment.startingQuestionIndex(questions: questions, attempts: [attempt("q1", true)], fallback: 0) == 1)
+        let wrong = [attempt("q1", true), attempt("q3", false)]
+        #expect(LearningAssessment.startingQuestionIndex(questions: questions, attempts: wrong, fallback: 0) == 2)
+        #expect(LearningAssessment.startingQuestionIndex(questions: questions, attempts: wrong + [attempt("q3", true, 1)], fallback: 0) == 1)
+    }
+}

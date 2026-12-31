@@ -150,10 +150,9 @@ class ChatViewModel: ObservableObject {
         let topicID = topic.id
         let questions = OfflinePhysicsTutorService.questionBank[topicID] ?? []
         let attemptDescriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate { $0.topicID == topicID })
-        if let attempts = try? modelContext.fetch(attemptDescriptor),
-           let preferred = LearningAssessment.preferredQuestion(from: attempts, validQuestions: Set(questions.map(\.question))),
-           let index = questions.firstIndex(where: { $0.question == preferred }) {
-            startingIndex = index
+        if let attempts = try? modelContext.fetch(attemptDescriptor) {
+            startingIndex = LearningAssessment.startingQuestionIndex(questions: questions.map(\.question),
+                                                                      attempts: attempts, fallback: startingIndex)
         }
         self.aiService = aiService ?? OfflinePhysicsTutorService(topic: topic, startingIndex: startingIndex)
         sessionCorrectRate = previous?.score ?? 0
@@ -236,7 +235,7 @@ class ChatViewModel: ObservableObject {
                         if let unlockedCards = try? cardService.refreshEarnedCards(), let card = unlockedCards.first {
                             acquiredCard = card
                         }
-                        let review = saved.lesson.nextReviewDate.map { "次回復習：\($0.formatted(date: .abbreviated, time: .omitted))" } ?? "予定された復習を完了しました。"
+                        let review = saved.needsCoverage ? "最終復習を完了するには、まだ最新回答で正解していない確認問題を解きましょう。" : saved.lesson.nextReviewDate.map { "次回復習：\($0.formatted(date: .abbreviated, time: .omitted))" } ?? "予定された復習を完了しました。"
                         messages.append(ChatMessage(id: UUID(), text: review,
                                                     sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
                     } catch {
