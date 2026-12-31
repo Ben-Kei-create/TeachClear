@@ -109,8 +109,8 @@ struct ChatContentView: View {
                     .foregroundColor(viewModel.sessionCorrectRate >= 0.8 ? .green : .red) // Color based on rate
             }
             ToolbarItem(placement: .navigationBarTrailing) {
-                NavigationLink(destination: NotesView(lesson: viewModel.topic, conversationHistory: viewModel.messages)) {
-                    Image(systemName: "book.closed.fill")
+                NavigationLink(destination: NotesView(lesson: viewModel.topic)) {
+                    Image(systemName: "book.closed.fill").accessibilityLabel("授業ノート")
                 }
             }
         }

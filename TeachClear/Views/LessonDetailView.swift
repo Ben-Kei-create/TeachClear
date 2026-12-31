@@ -104,6 +104,12 @@ struct LessonDetailView: View {
                         .cornerRadius(10)
                 }
 
+                NavigationLink(destination: NotesView(lesson: lesson.physicsLesson)) {
+                    Label("授業ノートを開く", systemImage: "book.closed")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+
                 Text("正解した初回学習と予定された復習で進捗が上がります。繰り返し解いても、復習日より前には進捗は増えません。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

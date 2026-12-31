@@ -1,49 +1,48 @@
-
 import Foundation
 import Combine
-import SwiftUI // For UIActivityViewController
+import SwiftData
 
 @MainActor
 class NotesViewModel: ObservableObject {
-    @Published var summaryText: String = "ノートを生成中..."
-    @Published var isLoading: Bool = false
-    @Published var errorMessage: String?
+    @Published var reflection: String
+    @Published var selectedIDs: Set<UUID> = []
+    @Published private(set) var attempts: [PracticeAttempt] = []
+    @Published private(set) var errorMessage: String?
 
-    private let notesService: NotesServiceProtocol
-    private let lesson: PhysicsLesson
-    private let conversationHistory: [ChatMessage]
+    private let notesService = NotesService()
+    private let draftStore: NoteDraftStore
+    let lesson: PhysicsLesson
 
-    init(lesson: PhysicsLesson, conversationHistory: [ChatMessage], notesService: NotesServiceProtocol = NotesService()) {
+    init(lesson: PhysicsLesson, draftStore: NoteDraftStore = NoteDraftStore()) {
         self.lesson = lesson
-        self.conversationHistory = conversationHistory
-        self.notesService = notesService
-        
-        generateNotes()
+        self.draftStore = draftStore
+        reflection = draftStore.load(lessonID: lesson.id)
     }
 
-    func generateNotes() {
-        isLoading = true
-        Task {
-            do {
-                summaryText = await notesService.generateLessonSummary(for: lesson, conversationHistory: conversationHistory)
-                errorMessage = nil
-            } catch {
-                errorMessage = error.localizedDescription
-                summaryText = "ノートの生成に失敗しました: \(error.localizedDescription)"
-                print("Error generating notes: \(error)")
-            }
-            isLoading = false
+    var summaryText: String {
+        notesService.summary(for: lesson, selectedAttempts: attempts.filter { selectedIDs.contains($0.id) }, reflection: reflection)
+    }
+
+    func loadAttempts(from context: ModelContext) {
+        let id = lesson.id
+        var descriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate { $0.topicID == id },
+                                                           sortBy: [SortDescriptor(\.answeredAt, order: .reverse)])
+        descriptor.fetchLimit = 30
+        do {
+            attempts = try context.fetch(descriptor)
+            selectedIDs.formIntersection(Set(attempts.map(\.id)))
+            errorMessage = nil
+        } catch {
+            attempts = []
+            selectedIDs = []
+            errorMessage = "回答履歴を読み込めませんでした。"
         }
     }
-    
-    func exportNotes() {
-        // This function will trigger the share sheet
-        let activityViewController = UIActivityViewController(activityItems: [summaryText], applicationActivities: nil)
-        
-        // Find the top-most view controller to present from
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let rootViewController = windowScene.windows.first?.rootViewController {
-            rootViewController.present(activityViewController, animated: true, completion: nil)
-        }
+
+    func toggleSelection(_ id: UUID) {
+        guard attempts.contains(where: { $0.id == id }) else { return }
+        if selectedIDs.contains(id) { selectedIDs.remove(id) } else { selectedIDs.insert(id) }
     }
+
+    func saveReflection() { draftStore.save(reflection, lessonID: lesson.id) }
 }

@@ -1,44 +1,49 @@
-
 import Foundation
 
-protocol NotesServiceProtocol {
-    func generateLessonSummary(for lesson: PhysicsLesson, conversationHistory: [ChatMessage]) async -> String
+/// Authored reference content and explicitly chosen graded records. No AI or raw chat.
+@MainActor
+struct NotesService {
+    func summary(for lesson: PhysicsLesson, selectedAttempts: [PracticeAttempt], reflection: String) -> String {
+        var sections = ["# \(lesson.title) 授業ノート"]
+        if let guide = LessonGuide.catalog[lesson.id] {
+            sections.append("## 学習目標\n" + guide.objective)
+            sections.append("## 基本の考え方\n" + guide.principle)
+            if let formula = guide.formula { sections.append("## 関係式\n" + formula) }
+            sections.append("## 成立条件・注意点\n" + guide.conditions)
+        } else if let description = lesson.lessonDescription {
+            sections.append("## 概要\n" + description)
+        }
+        let selected = selectedAttempts.filter { $0.topicID == lesson.id }
+            .sorted { $0.answeredAt < $1.answeredAt }
+        if !selected.isEmpty {
+            let evidence = selected.map { attempt in
+                [
+                    attempt.question,
+                    "選んだ答え：\(attempt.selectedAnswer)",
+                    "正解：\(attempt.correctAnswer)",
+                    "結果：\(attempt.isCorrect ? "正解" : "不正解")",
+                    attempt.explanation
+                ].joined(separator: "\n")
+            }.joined(separator: "\n\n")
+            sections.append("## 選択した確認問題\n" + evidence)
+        }
+        let trimmed = reflection.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { sections.append("## 自分のメモ\n" + trimmed) }
+        return sections.joined(separator: "\n\n")
+    }
 }
 
-class NotesService: NotesServiceProtocol {
-    func generateLessonSummary(for lesson: PhysicsLesson, conversationHistory: [ChatMessage]) async -> String {
-        // For MVP, combine lesson description and a simple summary.
-        // Later, this will be AI-generated based on conversation.
-        
-        var summary = "## \(lesson.title) - 授業ノート\n\n"
-        summary += "### 概要\n\(lesson.lessonDescription ?? "この単元の概要はまだありません。")\n\n"
-        
-        summary += "### 主要な公式・情報\n"
-        // This part would ideally come from a structured data source for the lesson
-        // For now, hardcode some examples based on the mock lesson
-        if lesson.id == "force_balance" {
-            summary += "- 力のつり合いの条件: 合力がゼロであること\n"
-            summary += "- 作用・反作用の法則: 作用と反作用は常に等しい大きさで逆向きに働く\n"
-        } else if lesson.id == "displacement_velocity_acceleration" {
-            summary += "- 変位: 位置の変化\n"
-            summary += "- 速度: 変位の時間変化率\n"
-            summary += "- 加速度: 速度の時間変化率\n"
-        } else {
-            summary += "- この単元に関する主要な公式や情報はまだありません。\n"
-        }
-        
-        summary += "\n### 会話からの学び\n"
-        // Extract key points from conversation history (simplified for MVP)
-        let studentMessages = conversationHistory.filter { $0.sender == .student }.map { $0.text }
-        let aiMessages = conversationHistory.filter { $0.sender == .ai }.map { $0.text }
-        
-        if studentMessages.isEmpty && aiMessages.isEmpty {
-            summary += "まだ会話がありません。\n"
-        } else {
-            summary += "生徒の質問:\n" + studentMessages.joined(separator: "\n") + "\n\n"
-            summary += "先生の回答:\n" + aiMessages.joined(separator: "\n") + "\n"
-        }
-        
-        return summary
+/// Separate local draft storage; editing a note never modifies assessment history.
+struct NoteDraftStore {
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    private func key(_ lessonID: String) -> String { "teachclear.note.draft." + lessonID }
+    func load(lessonID: String) -> String { defaults.string(forKey: key(lessonID)) ?? "" }
+
+    func save(_ text: String, lessonID: String) {
+        if text.isEmpty { defaults.removeObject(forKey: key(lessonID)) }
+        else { defaults.set(text, forKey: key(lessonID)) }
     }
 }

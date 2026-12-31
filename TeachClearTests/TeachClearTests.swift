@@ -332,3 +332,37 @@ extension TeachClearTests {
         #expect(next.text.contains("抵抗一定で電圧を2倍"))
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func notesUseAuthoredGuideAndOnlySelectedLessonRecords() {
+        let lesson = PhysicsLesson(id: "ohms_law", title: "オームの法則", lessonDescription: nil, initialPrompt: "")
+        let now = Date()
+        let selected = PracticeAttempt(topicID: "ohms_law", question: "選んだ問題", selectedAnswer: "2 A",
+                                       correctAnswer: "2 A", explanation: "I=V/R", isCorrect: true, answeredAt: now)
+        let other = PracticeAttempt(topicID: "free_fall", question: "他の単元の問題", selectedAnswer: "A",
+                                    correctAnswer: "B", explanation: "other", isCorrect: false, answeredAt: now)
+        let service = NotesService()
+        let guideOnly = service.summary(for: lesson, selectedAttempts: [], reflection: "")
+        #expect(guideOnly.contains("V = IR"))
+        #expect(!guideOnly.contains("選択した確認問題"))
+        let summary = service.summary(for: lesson, selectedAttempts: [selected, other], reflection: "自分の考え")
+        #expect(summary.contains("選んだ問題"))
+        #expect(summary.contains("自分の考え"))
+        #expect(!summary.contains("他の単元の問題"))
+    }
+
+    @MainActor @Test func noteDraftStorePreservesIndependentLessonEdits() throws {
+        let suite = "teachclear.tests.notes." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = NoteDraftStore(defaults: defaults)
+        store.save("力のノート", lessonID: "force_balance")
+        store.save("電気のノート", lessonID: "ohms_law")
+        let reopened = NoteDraftStore(defaults: defaults)
+        #expect(reopened.load(lessonID: "force_balance") == "力のノート")
+        #expect(reopened.load(lessonID: "ohms_law") == "電気のノート")
+        reopened.save("", lessonID: "force_balance")
+        #expect(reopened.load(lessonID: "force_balance").isEmpty)
+        #expect(reopened.load(lessonID: "ohms_law") == "電気のノート")
+    }
+}
