@@ -148,6 +148,7 @@ struct MessageView: View {
                     Text("単位 \(rule.unit) で数値を入力して解答できます。").font(.caption)
                     Button(showChoices ? "選択肢を隠す" : "選択肢を見る") { showChoices.toggle() }
                         .buttonStyle(.bordered)
+                        .accessibilityIdentifier("practice.showChoices")
                 }
             }
             if let replies = message.suggestedReplies, !replies.isEmpty, numericRule == nil || showChoices {
@@ -165,6 +166,7 @@ struct MessageView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("選択肢: " + reply)
+                        .accessibilityIdentifier("practice.answer." + reply)
                     }
                 }
                 .padding(.vertical, 4)

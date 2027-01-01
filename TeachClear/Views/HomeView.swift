@@ -49,6 +49,7 @@ struct HomeContentView: View {
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("home.recommendation.open")
                         }
                         .padding()
                         .frame(maxWidth: .infinity, alignment: .leading)

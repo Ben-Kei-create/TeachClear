@@ -104,6 +104,8 @@ struct LessonDetailView: View {
                         .cornerRadius(10)
                 }
 
+                .accessibilityIdentifier("lesson.start")
+
                 NavigationLink(destination: NotesView(lesson: lesson.physicsLesson)) {
                     Label("授業ノートを開く", systemImage: "book.closed")
                         .frame(maxWidth: .infinity, minHeight: 44)

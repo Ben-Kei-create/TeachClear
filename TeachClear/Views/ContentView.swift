@@ -79,6 +79,8 @@ struct CustomTabBar: View {
                     }
                     .foregroundColor(selectedTab == tab ? .accentColor : .gray)
                 }
+                .accessibilityIdentifier("tab." + tab.rawValue)
+                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
                 Spacer()
             }
         }
