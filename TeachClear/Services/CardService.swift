@@ -129,6 +129,10 @@ class CardService: CardServiceProtocol {
         return newlyUnlocked
     }
 
+    static func learningReference(for card: Card) -> CardLearningReference? {
+        CardLearningReference.forCard(id: card.id)
+    }
+
     static func requirement(for card: Card) -> String {
         catalog.first(where: { $0.id == card.id })?.requirement ?? ""
     }

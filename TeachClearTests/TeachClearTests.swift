@@ -618,3 +618,20 @@ extension TeachClearTests {
         #expect(try context.fetch(FetchDescriptor<LessonResult>()).count == 2)
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func cardLearningReferencesPointToExistingLessonsAndStableIDs() async throws {
+        let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+        let ids = Set(domains.flatMap(\.units).flatMap(\.lessons).map(\.id))
+        let cardKeys = Set(CardService.catalog.map(\.key))
+        #expect(CardLearningReference.isValid(topicIDs: ids, cardKeys: cardKeys))
+        let ohm = try #require(CardService.catalog.first { $0.key == "ohm_law" })
+        let reference = try #require(CardLearningReference.forCard(id: ohm.id))
+        #expect(reference.topicIDs == ["ohms_law", "series_parallel"])
+        #expect(reference.workedExample?.contains("2 A") == true)
+        let archived = try #require(CardService.catalog.first { $0.key == "einstein" })
+        #expect(CardLearningReference.forCard(id: archived.id) == nil)
+        #expect(CardLearningReference.forCard(id: UUID()) == nil)
+        #expect(!CardLearningReference.isValid(topicIDs: ids.subtracting(["ohms_law"]), cardKeys: cardKeys))
+    }
+}

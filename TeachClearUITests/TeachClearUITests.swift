@@ -24,6 +24,19 @@ final class TeachClearUITests: XCTestCase {
     }
 
     @MainActor
+    func testLockedFormulaCardLinksToStudyMaterial() throws {
+        let app = launchIsolated()
+        XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 15))
+        app.buttons["tab.cards"].tap()
+        let lesson = app.buttons["card.lesson.newton_second_law"]
+        XCTAssertTrue(lesson.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !lesson.isHittable { app.swipeUp() }
+        XCTAssertTrue(lesson.isHittable)
+        lesson.tap()
+        XCTAssertTrue(app.navigationBars["運動方程式"].waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testMainTabsOpenRealContent() throws {
         let app = launchIsolated()
         XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 15))

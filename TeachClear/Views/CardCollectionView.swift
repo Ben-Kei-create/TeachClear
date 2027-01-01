@@ -23,6 +23,8 @@ struct CardCollectionContent: View {
     @ObservedObject var viewModel: CardCollectionViewModel
     @State private var selectedCardType: CardType = .formula
     @State private var unlockedOnly = false
+    @State private var curriculumTopics: [String: PhysicsLesson] = [:]
+    @State private var curriculumFailed = false
 
     var body: some View {
         VStack {
@@ -49,8 +51,27 @@ struct CardCollectionContent: View {
                             if card.isUnlocked {
                                 if let formula = card.formulaText { Text(formula).font(.title3.monospaced()) }
                                 Text(card.cardDescription)
+                                if let example = CardService.learningReference(for: card)?.workedExample {
+                                    Text("計算例").font(.subheadline.bold())
+                                    Text(example).font(.subheadline)
+                                }
                             } else {
                                 Text(CardService.requirement(for: card)).foregroundStyle(.secondary)
+                            }
+                            if let reference = CardService.learningReference(for: card) {
+                                Divider()
+                                Text("関連単元").font(.caption.bold())
+                                ForEach(reference.topicIDs, id: \.self) { id in
+                                    if let topic = curriculumTopics[id] {
+                                        CurriculumLessonLink(topic: topic)
+                                            .buttonStyle(.borderless)
+                                            .accessibilityIdentifier("card.lesson." + id)
+                                    }
+                                }
+                                if curriculumFailed {
+                                    Text("関連単元を読み込めませんでした。").font(.caption).foregroundStyle(.secondary)
+                                    Button("再試行") { Task { await loadCurriculum() } }
+                                }
                             }
                         }
                         .padding(.vertical, 8)
@@ -60,6 +81,18 @@ struct CardCollectionContent: View {
             }
         }
         .padding(.top)
+        .task { await loadCurriculum() }
+    }
+
+    private func loadCurriculum() async {
+        do {
+            let domains = try await JSONCurriculumDataLoader().loadCurriculum()
+            let topics = domains.flatMap(\.units).flatMap(\.lessons)
+            curriculumTopics = Dictionary(uniqueKeysWithValues: topics.map { ($0.id, $0) })
+            curriculumFailed = false
+        } catch {
+            curriculumFailed = true
+        }
     }
 }
 
