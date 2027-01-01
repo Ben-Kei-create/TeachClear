@@ -8,7 +8,7 @@ permissions:
 jobs:
   unit-tests:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Select compatible simulator
@@ -23,4 +23,14 @@ jobs:
         run: |
           xcodebuild test -project TeachClear.xcodeproj -scheme TeachClear \
             -destination "id=${{ steps.simulator.outputs.id }}" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/TeachClearTests.xcresult" \
             -only-testing:TeachClearTests -only-testing:TeachClearUITests CODE_SIGNING_ALLOWED=NO
+      - name: Preserve test failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeachClearTests-xcresult
+          path: ${{ runner.temp }}/TeachClearTests.xcresult
+          if-no-files-found: warn
+          retention-days: 7

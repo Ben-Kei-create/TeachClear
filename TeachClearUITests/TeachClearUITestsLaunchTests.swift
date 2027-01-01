@@ -1,33 +1,20 @@
-//
-//  TeachClearUITestsLaunchTests.swift
-//  TeachClearUITests
-//
-//  Created by 茂木史明 on 2025/08/27.
-//
-
 import XCTest
 
+/// A launch smoke test checks the learner-facing ready state rather than capturing an
+/// unrelated screenshot repeatedly for automatically generated appearance configurations.
 final class TeachClearUITestsLaunchTests: XCTestCase {
+    override class var runsForEachTargetApplicationUIConfiguration: Bool { false }
 
-    override class var runsForEachTargetApplicationUIConfiguration: Bool {
-        true
-    }
-
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
+    override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
     func testLaunch() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("--teachclear-ui-test")
         app.launch()
 
-        // Insert steps here to perform after app launch but before taking a screenshot,
-        // such as logging into a test account or navigating somewhere in the app
-
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Launch Screen"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        let ready = app.buttons["home.recommendation.open"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 30), "Home must load the initial practice recommendation")
+        XCTAssertFalse(app.staticTexts["storage.failure"].exists, "An isolated empty store should open without a recovery error")
     }
 }
