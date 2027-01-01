@@ -37,6 +37,41 @@ final class TeachClearUITests: XCTestCase {
     }
 
     @MainActor
+    func testMistakeHistoryOpensDifferentQuestionWithoutChangingRecord() throws {
+        let app = launchIsolated()
+        let recommendation = app.buttons["home.recommendation.open"]
+        XCTAssertTrue(recommendation.waitForExistence(timeout: 15))
+        recommendation.tap()
+        let start = app.buttons["lesson.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !start.isHittable { app.swipeUp() }
+        start.tap()
+        let reveal = app.buttons["practice.showChoices"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 15))
+        reveal.tap()
+        let wrong = app.buttons["practice.answer.2 N"]
+        XCTAssertTrue(wrong.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !wrong.isHittable { app.swipeUp() }
+        wrong.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "不正解：2 N")).firstMatch.waitForExistence(timeout: 15))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        let progress = app.buttons["tab.progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        progress.tap()
+        let history = app.buttons["progress.history.open"]
+        XCTAssertTrue(history.waitForExistence(timeout: 10))
+        history.tap()
+        let route = app.buttons["history.review.force_composition"]
+        XCTAssertTrue(route.waitForExistence(timeout: 15))
+        for _ in 0..<3 where !route.isHittable { app.swipeUp() }
+        route.tap()
+        let different = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "逆向きに 7 N と 3 N")).firstMatch
+        XCTAssertTrue(different.waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testMainTabsOpenRealContent() throws {
         let app = launchIsolated()
         XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 15))

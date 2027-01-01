@@ -4,6 +4,7 @@ import SwiftData
 
 struct ChatView: View {
     let lesson: LessonData
+    var preferredQuestion: String? = nil
     @Environment(\.modelContext) private var modelContext
     @AppStorage("teachclear.selectedTeacher") private var selectedTeacher = Teacher.friendly.rawValue
     @State private var viewModel: ChatViewModel?
@@ -35,7 +36,8 @@ struct ChatView: View {
                 let model = try await ChatViewModel(
                     topic: lesson.physicsLesson,
                     teacher: Teacher(rawValue: selectedTeacher) ?? .friendly,
-                    modelContext: modelContext)
+                    modelContext: modelContext,
+                    preferredQuestion: preferredQuestion)
                 guard !Task.isCancelled else { return }
                 viewModel = model
             } catch {

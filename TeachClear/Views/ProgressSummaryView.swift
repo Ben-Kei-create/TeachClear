@@ -59,6 +59,7 @@ struct ProgressSummaryContent: View {
                             Label("回答履歴を見る", systemImage: "list.bullet.rectangle.portrait")
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }.buttonStyle(.bordered)
+                            .accessibilityIdentifier("progress.history.open")
                         Text("分野別").font(.headline)
                         ForEach(viewModel.domainSummaries) { domain in
                             Button {

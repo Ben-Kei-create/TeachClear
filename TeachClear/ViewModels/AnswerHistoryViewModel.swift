@@ -14,16 +14,17 @@ class AnswerHistoryViewModel: ObservableObject {
     private let modelContext: ModelContext // New dependency
     private var allLessons: [LessonData] = []
     private var curriculumNames: [UUID: String] = [:]
+    private var topics: [String: PhysicsLesson] = [:]
 
     init(curriculumDataLoader: CurriculumDataLoaderProtocol = JSONCurriculumDataLoader(),
          modelContext: ModelContext // ModelContext must be injected
     ) {
         self.curriculumDataLoader = curriculumDataLoader // Assign
         self.modelContext = modelContext // Assign
-        loadAnswerHistory()
     }
 
     func loadAnswerHistory() {
+        guard !isLoading else { return }
         isLoading = true
         Task {
             do {
@@ -31,7 +32,9 @@ class AnswerHistoryViewModel: ObservableObject {
                 let loadedLessons = try modelContext.fetch(FetchDescriptor<LessonData>()) 
                 self.allLessons = loadedLessons
                 let domains = try await curriculumDataLoader.loadCurriculum()
-                curriculumNames = Dictionary(uniqueKeysWithValues: domains.flatMap(\.units).flatMap(\.lessons).map {
+                let loadedTopics = domains.flatMap(\.units).flatMap(\.lessons)
+                topics = Dictionary(uniqueKeysWithValues: loadedTopics.map { ($0.id, $0) })
+                curriculumNames = Dictionary(uniqueKeysWithValues: loadedTopics.map {
                     (LessonIdentity.resultID(for: $0.id), $0.title)
                 })
 
@@ -42,7 +45,10 @@ class AnswerHistoryViewModel: ObservableObject {
                 var recent = FetchDescriptor<PracticeAttempt>(sortBy: [SortDescriptor(\.answeredAt, order: .reverse)])
                 recent.fetchLimit = 100
                 recentAttempts = try modelContext.fetch(recent)
-                lessonResults = results.sorted(by: { $0.lastAttempted > $1.lastAttempted })
+                let latest = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: {
+                    $0.lastAttempted >= $1.lastAttempted ? $0 : $1
+                })
+                lessonResults = latest.values.sorted(by: { $0.lastAttempted > $1.lastAttempted })
                 errorMessage = nil
             }
             catch {
@@ -53,6 +59,21 @@ class AnswerHistoryViewModel: ObservableObject {
         }
     }
     
+    func reviewRoute(for attempt: PracticeAttempt) -> HistoryReviewRoute? {
+        guard topics[attempt.topicID] != nil else { return nil }
+        let questions = (OfflinePhysicsTutorService.questionBank[attempt.topicID] ?? []).map(\.question)
+        return HistoryReviewRoute.make(topicID: attempt.topicID, sourceQuestion: attempt.question,
+                                       wasCorrect: attempt.isCorrect, questions: questions)
+    }
+
+    func lessonData(for route: HistoryReviewRoute) -> LessonData? {
+        guard let topic = topics[route.topicID] else { return nil }
+        return allLessons.filter { $0.physicsLesson.id == topic.id }
+            .max(by: { ($0.lastStudied ?? .distantPast) < ($1.lastStudied ?? .distantPast) }) ??
+            LessonData(id: LessonIdentity.resultID(for: topic.id), name: topic.title, progress: 0,
+                       isCompleted: false, physicsLesson: topic, lastStudied: nil, reviewLevel: 0, nextReviewDate: nil)
+    }
+
     func lessonName(for attempt: PracticeAttempt) -> String {
         curriculumNames[LessonIdentity.resultID(for: attempt.topicID)] ?? attempt.topicID
     }

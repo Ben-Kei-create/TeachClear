@@ -5,13 +5,21 @@ struct AnswerHistoryView: View {
     @Environment(\.modelContext) private var modelContext
     
     var body: some View {
-        AnswerHistoryContent()
-            .environmentObject(AnswerHistoryViewModel(modelContext: modelContext))
+        AnswerHistoryContent(modelContext: modelContext)
     }
 }
 
 struct AnswerHistoryContent: View {
-    @EnvironmentObject var viewModel: AnswerHistoryViewModel
+    @StateObject private var viewModel: AnswerHistoryViewModel
+    @State private var wrongOnly = false
+
+    init(modelContext: ModelContext) {
+        _viewModel = StateObject(wrappedValue: AnswerHistoryViewModel(modelContext: modelContext))
+    }
+
+    private var filteredAttempts: [PracticeAttempt] {
+        viewModel.recentAttempts.filter { !wrongOnly || !$0.isCorrect }
+    }
 
     var body: some View {
         List {
@@ -89,7 +97,12 @@ struct AnswerHistoryContent: View {
                 }
                 if !viewModel.recentAttempts.isEmpty {
                     Section("最近の確認問題（最大100件）") {
-                        ForEach(viewModel.recentAttempts) { attempt in
+                        Toggle("誤答のみ", isOn: $wrongOnly)
+                        if filteredAttempts.isEmpty {
+                            Text("この条件の回答記録はありません。").foregroundStyle(.secondary)
+                        }
+                        ForEach(filteredAttempts) { attempt in
+                            VStack(alignment: .leading, spacing: 8) {
                             DisclosureGroup {
                                 Text("選んだ答え：\(attempt.selectedAnswer)")
                                 Text("正解：\(attempt.correctAnswer)")
@@ -102,6 +115,15 @@ struct AnswerHistoryContent: View {
                                     Text(attempt.question).font(.body)
                                     Text(attempt.answeredAt, formatter: DateFormatter.shortDate).font(.caption)
                                 }
+                            }
+                            if let route = viewModel.reviewRoute(for: attempt),
+                               let lesson = viewModel.lessonData(for: route) {
+                                NavigationLink(destination: ChatView(lesson: lesson, preferredQuestion: route.targetQuestion)) {
+                                    Label("同じ単元の別問題へ", systemImage: "arrow.clockwise")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("history.review." + attempt.topicID)
+                            }
                             }
                         }
                     }

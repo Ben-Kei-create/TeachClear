@@ -635,3 +635,25 @@ extension TeachClearTests {
         #expect(!CardLearningReference.isValid(topicIDs: ids.subtracting(["ohms_law"]), cardKeys: cardKeys))
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func recordedMistakeRoutesToDifferentCurrentQuestion() async throws {
+        let topic = PhysicsLesson(id: "force_composition", title: "力の合成・分解", lessonDescription: nil, initialPrompt: "")
+        let exercises = try #require(OfflinePhysicsTutorService.questionBank[topic.id])
+        let questions = exercises.map(\.question)
+        let route = try #require(HistoryReviewRoute.make(topicID: topic.id, sourceQuestion: questions[0],
+                                                        wasCorrect: false, questions: questions))
+        #expect(route.topicID == topic.id)
+        #expect(route.targetQuestion == questions[1])
+        #expect(HistoryReviewRoute.make(topicID: topic.id, sourceQuestion: "retired", wasCorrect: false, questions: questions) == nil)
+        #expect(HistoryReviewRoute.make(topicID: topic.id, sourceQuestion: questions[0], wasCorrect: true, questions: questions) == nil)
+        #expect(HistoryReviewRoute.make(topicID: topic.id, sourceQuestion: questions[0], wasCorrect: false, questions: [questions[0]]) == nil)
+        let container = try StoreBootstrap.makeContainer(inMemory: true)
+        let model = try await ChatViewModel(topic: topic, teacher: .friendly,
+            modelContext: container.mainContext, preferredQuestion: route.targetQuestion)
+        model.startLesson()
+        for _ in 0..<100 where model.messages.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.messages.first?.text.contains(questions[1]) == true)
+        #expect(try container.mainContext.fetch(FetchDescriptor<PracticeAttempt>()).isEmpty)
+    }
+}
