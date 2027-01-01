@@ -1,27 +1,52 @@
-
 import SwiftUI
-import SwiftData // Import SwiftData
+import SwiftData
 
 @main
 struct TeachClearApp: App {
-    // Instantiate SettingsViewModel here to observe theme changes globally
     @StateObject private var settingsViewModel = SettingsViewModel()
-
-    private var usesInMemoryStore: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("--teachclear-ui-test")
-        #else
-        false
-        #endif
-    }
+    @StateObject private var storage = StoreBootstrap()
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(settingsViewModel)
-                // Apply the preferred color scheme based on user's setting
-                .preferredColorScheme(settingsViewModel.appTheme.colorScheme)
+            Group {
+                switch storage.state {
+                case .loading:
+                    ProgressView("学習データを読み込み中...")
+                case .ready(let container):
+                    ContentView()
+                        .environmentObject(settingsViewModel)
+                        .modelContainer(container)
+                case .failed:
+                    StoreRecoveryView(onRetry: { storage.retry() })
+                }
+            }
+            .preferredColorScheme(settingsViewModel.appTheme.colorScheme)
+            .task { storage.openIfNeeded() }
         }
-        .modelContainer(for: [LessonData.self, LessonResult.self, Card.self, PracticeAttempt.self], inMemory: usesInMemoryStore) // Add modelContainer
+    }
+}
+
+struct StoreRecoveryView: View {
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.largeTitle).foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text("学習データを開けません")
+                .font(.title.bold())
+                .accessibilityIdentifier("storage.failure")
+            Text("保存データを削除せず、読み込みを停止しました。")
+            Text("端末の空き容量を確認してから再試行してください。問題が続く場合はアプリを削除せず、サポートへご相談ください。")
+                .foregroundStyle(.secondary)
+            Button(action: onRetry) {
+                Label("再試行", systemImage: "arrow.clockwise")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("storage.retry")
+        }
+        .padding(24)
     }
 }

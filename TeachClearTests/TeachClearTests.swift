@@ -533,3 +533,26 @@ extension TeachClearTests {
         #expect(!defaults.bool(forKey: "teachclear.notifications.enabled"))
     }
 }
+
+extension TeachClearTests {
+    @MainActor @Test func storeOpenFailureDoesNotFallbackAndExplicitRetryCanRecover() throws {
+        var calls = 0
+        let bootstrap = StoreBootstrap {
+            calls += 1
+            if calls == 1 { throw CocoaError(.fileReadCorruptFile) }
+            return try StoreBootstrap.makeContainer(inMemory: true)
+        }
+        bootstrap.openIfNeeded()
+        if case .failed = bootstrap.state {} else { Issue.record("Expected explicit failure") }
+        #expect(calls == 1)
+        bootstrap.openIfNeeded()
+        #expect(calls == 1)
+        bootstrap.retry()
+        if case .ready(let container) = bootstrap.state {
+            #expect(try container.mainContext.fetch(FetchDescriptor<LessonResult>()).isEmpty)
+        } else { Issue.record("Expected successful explicit retry") }
+        #expect(calls == 2)
+        bootstrap.retry()
+        #expect(calls == 2)
+    }
+}

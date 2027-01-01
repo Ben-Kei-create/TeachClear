@@ -12,6 +12,18 @@ final class TeachClearUITests: XCTestCase {
     }
 
     @MainActor
+    func testStoreFailureRequiresExplicitRetry() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["--teachclear-ui-test", "--teachclear-ui-store-failure"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["storage.failure"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["tab.home"].exists)
+        app.buttons["storage.retry"].tap()
+        XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["storage.failure"].exists)
+    }
+
+    @MainActor
     func testMainTabsOpenRealContent() throws {
         let app = launchIsolated()
         XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 15))
