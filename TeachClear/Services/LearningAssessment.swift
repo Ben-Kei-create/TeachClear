@@ -64,8 +64,9 @@ struct LearningAssessment {
                 now: Date = Date(), calendar: Calendar = .current) throws -> (result: LessonResult, lesson: LessonData, needsCoverage: Bool) {
         let id = LessonIdentity.resultID(for: topic.id)
         let descriptor = FetchDescriptor<LessonResult>(predicate: #Predicate { $0.id == id })
-        let storedResult = try context.fetch(descriptor).first
-        let storedLesson = try context.fetch(FetchDescriptor<LessonData>()).first(where: { $0.physicsLesson.id == topic.id })
+        let storedResult = try context.fetch(descriptor).max(by: { $0.lastAttempted < $1.lastAttempted })
+        let storedLesson = try context.fetch(FetchDescriptor<LessonData>()).filter { $0.physicsLesson.id == topic.id }
+            .max(by: { ($0.lastStudied ?? .distantPast) < ($1.lastStudied ?? .distantPast) })
         let attempt = selection.map {
             PracticeAttempt(topicID: topic.id, question: $0.question, selectedAnswer: $0.selectedAnswer,
                             correctAnswer: $0.correctAnswer, explanation: $0.explanation, isCorrect: correct, answeredAt: now)

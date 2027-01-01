@@ -7,23 +7,41 @@ struct ChatView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage("teachclear.selectedTeacher") private var selectedTeacher = Teacher.friendly.rawValue
     @State private var viewModel: ChatViewModel?
+    @State private var loadFailed = false
+    @State private var retryCount = 0
 
     var body: some View {
         Group {
             if let viewModel {
                 ChatContentView(viewModel: viewModel)
+            } else if loadFailed {
+                VStack(spacing: 12) {
+                    Text("学習記録を読み込めませんでした。")
+                        .font(.headline)
+                    Text("記録を初期化せず停止しました。再試行してください。")
+                        .foregroundStyle(.secondary)
+                    Button("再試行") { retryCount += 1 }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding()
             } else {
                 ProgressView("読み込み中...")
             }
         }
-        .task(id: lesson.physicsLesson.id) {
+        .task(id: lesson.physicsLesson.id + ":" + String(retryCount)) {
             guard viewModel?.topic.id != lesson.physicsLesson.id else { return }
-            let model = await ChatViewModel(
-                topic: lesson.physicsLesson,
-                teacher: Teacher(rawValue: selectedTeacher) ?? .friendly,
-                modelContext: modelContext)
-            guard !Task.isCancelled else { return }
-            viewModel = model
+            loadFailed = false
+            do {
+                let model = try await ChatViewModel(
+                    topic: lesson.physicsLesson,
+                    teacher: Teacher(rawValue: selectedTeacher) ?? .friendly,
+                    modelContext: modelContext)
+                guard !Task.isCancelled else { return }
+                viewModel = model
+            } catch {
+                guard !Task.isCancelled else { return }
+                loadFailed = true
+            }
         }
     }
 }

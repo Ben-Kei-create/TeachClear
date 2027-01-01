@@ -18,11 +18,11 @@ struct TeachClearTests {
         let container = try ModelContainer(for: LessonResult.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let storage = SwiftDataPersistenceService(modelContext: container.mainContext)
         let id = LessonIdentity.resultID(for: "force_balance")
-        await storage.saveLessonResult(LessonResult(id: id, correctAnswers: 3, totalQuestions: 4, lastAttempted: Date()))
-        let result = await storage.loadLessonResult(for: "force_balance")
+        try await storage.saveLessonResult(LessonResult(id: id, correctAnswers: 3, totalQuestions: 4, lastAttempted: Date()))
+        let result = try await storage.loadLessonResult(for: "force_balance")
         #expect(result?.correctAnswers == 3)
         #expect(result?.score == 0.75)
-        let unrelated = await storage.loadLessonResult(for: "free_fall")
+        let unrelated = try await storage.loadLessonResult(for: "free_fall")
         #expect(unrelated == nil)
     }
 
@@ -554,5 +554,67 @@ extension TeachClearTests {
         #expect(calls == 2)
         bootstrap.retry()
         #expect(calls == 2)
+    }
+}
+
+@MainActor
+private final class FailedReadPersistence: PersistenceServiceProtocol {
+    func saveLessonResult(_ result: LessonResult) async throws { throw CocoaError(.fileReadCorruptFile) }
+    func loadLessonResult(for lessonId: String) async throws -> LessonResult? { throw CocoaError(.fileReadCorruptFile) }
+    func loadAllLessonResults() async throws -> [LessonResult] { throw CocoaError(.fileReadCorruptFile) }
+    func saveCard(_ card: Card) async throws { throw CocoaError(.fileReadCorruptFile) }
+    func loadCard(for cardId: UUID) async throws -> Card? { throw CocoaError(.fileReadCorruptFile) }
+    func loadAllCards() async throws -> [Card] { throw CocoaError(.fileReadCorruptFile) }
+}
+
+extension TeachClearTests {
+    @MainActor @Test func failedPracticeReadDoesNotStartWithEmptyProgress() async throws {
+        let container = try StoreBootstrap.makeContainer(inMemory: true)
+        let topic = PhysicsLesson(id: "force_balance", title: "力のつり合い", lessonDescription: nil, initialPrompt: "")
+        do {
+            _ = try await ChatViewModel(topic: topic, teacher: .friendly,
+                                        persistenceService: FailedReadPersistence(), modelContext: container.mainContext)
+            Issue.record("Expected failed read to stop lesson startup")
+        } catch {
+            #expect(error is CocoaError)
+        }
+        #expect(try container.mainContext.fetch(FetchDescriptor<LessonResult>()).isEmpty)
+    }
+
+    @MainActor @Test func persistenceRollsBackFailedWritesAndKeepsPreviousRecord() async throws {
+        let container = try StoreBootstrap.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let storage = SwiftDataPersistenceService(modelContext: context)
+        let id = LessonIdentity.resultID(for: "force_balance")
+        let now = Date()
+        try await storage.saveLessonResult(LessonResult(id: id, correctAnswers: 2, totalQuestions: 3, lastAttempted: now))
+        let failed = SwiftDataPersistenceService(modelContext: context, save: { throw CocoaError(.fileWriteOutOfSpace) })
+        do {
+            try await failed.saveLessonResult(LessonResult(id: id, correctAnswers: 8, totalQuestions: 9, lastAttempted: now.addingTimeInterval(1)))
+            Issue.record("Expected save failure")
+        } catch {
+            #expect(error is CocoaError)
+        }
+        let preserved = try await storage.loadLessonResult(for: "force_balance")
+        #expect(preserved?.totalQuestions == 3)
+        #expect(preserved?.correctAnswers == 2)
+        #expect(try context.fetch(FetchDescriptor<LessonResult>()).count == 1)
+    }
+
+    @MainActor @Test func newestDuplicateResultIsUsedWithoutDeletingLegacyRows() async throws {
+        let container = try StoreBootstrap.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let id = LessonIdentity.resultID(for: "force_balance")
+        let now = Date()
+        context.insert(LessonResult(id: id, correctAnswers: 1, totalQuestions: 2, lastAttempted: now))
+        context.insert(LessonResult(id: id, correctAnswers: 3, totalQuestions: 4, lastAttempted: now.addingTimeInterval(1)))
+        try context.save()
+        let service = SwiftDataPersistenceService(modelContext: context)
+        let latest = try await service.loadLessonResult(for: "force_balance")
+        #expect(latest?.totalQuestions == 4)
+        let topic = PhysicsLesson(id: "force_balance", title: "力のつり合い", lessonDescription: nil, initialPrompt: "")
+        let recorded = try LearningAssessment(context: context).record(topic: topic, correct: true, now: now.addingTimeInterval(2))
+        #expect(recorded.result.totalQuestions == 5)
+        #expect(try context.fetch(FetchDescriptor<LessonResult>()).count == 2)
     }
 }

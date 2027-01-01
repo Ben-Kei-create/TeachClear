@@ -135,7 +135,7 @@ class ChatViewModel: ObservableObject {
          aiService: AIServiceProtocol? = nil,
          persistenceService: PersistenceServiceProtocol? = nil,
          cardService: CardServiceProtocol? = nil,
-         modelContext: ModelContext) async {
+         modelContext: ModelContext) async throws {
         self.topic = topic
         self.teacher = teacher
         // Initialize services with modelContext
@@ -145,15 +145,14 @@ class ChatViewModel: ObservableObject {
         self.assessment = LearningAssessment(context: modelContext)
         
         
-        let previous = await storage.loadLessonResult(for: topic.id)
+        let previous = try await storage.loadLessonResult(for: topic.id)
         var startingIndex = previous?.totalQuestions ?? 0
         let topicID = topic.id
         let questions = OfflinePhysicsTutorService.questionBank[topicID] ?? []
         let attemptDescriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate { $0.topicID == topicID })
-        if let attempts = try? modelContext.fetch(attemptDescriptor) {
-            startingIndex = LearningAssessment.startingQuestionIndex(questions: questions.map(\.question),
-                                                                      attempts: attempts, fallback: startingIndex)
-        }
+        let attempts = try modelContext.fetch(attemptDescriptor)
+        startingIndex = LearningAssessment.startingQuestionIndex(questions: questions.map(\.question),
+                                                                  attempts: attempts, fallback: startingIndex)
         self.aiService = aiService ?? OfflinePhysicsTutorService(topic: topic, startingIndex: startingIndex)
         sessionCorrectRate = previous?.score ?? 0
         generateSuggestedQuestions()
