@@ -657,3 +657,32 @@ extension TeachClearTests {
         #expect(try container.mainContext.fetch(FetchDescriptor<PracticeAttempt>()).isEmpty)
     }
 }
+
+extension TeachClearTests {
+    @Test func everyDistractorHasSpecificFeedbackAndEveryScalarRuleMatchesAnswer() throws {
+        let exercises = OfflinePhysicsTutorService.questionBank.values.flatMap { $0 }
+        #expect(exercises.count == 48)
+        #expect(NumericPracticeRule.catalog.count == 25)
+        for exercise in exercises {
+            let wrong = Set(exercise.answers.indices.filter { $0 != exercise.correctIndex })
+            #expect(Set(exercise.misconceptions.keys) == wrong)
+            for index in wrong {
+                let reason = try #require(exercise.misconceptions[index])
+                #expect(!reason.isEmpty)
+                #expect(exercise.feedback(for: exercise.answers[index])?.contains(reason) == true)
+            }
+            if let rule = NumericPracticeRule.catalog[exercise.question] {
+                let parsed = try #require(rule.parse(exercise.answers[exercise.correctIndex]))
+                #expect(rule.isCorrect(parsed))
+                let alternate = try #require(rule.parse(String(rule.value) + " " + rule.unit))
+                #expect(rule.isCorrect(alternate))
+            }
+        }
+        let impulse = NumericPracticeRule(value: 8, unit: "N·s", tolerance: 0.001)
+        #expect(impulse.parse("8 N*s")?.value == 8)
+        let momentum = NumericPracticeRule(value: 6, unit: "kg·m/s", tolerance: 0.001)
+        #expect(momentum.parse("6 kg*m/s")?.value == 6)
+        let temperature = NumericPracticeRule(value: 40, unit: "℃", tolerance: 0.001)
+        #expect(temperature.parse("40 °C")?.value == 40)
+    }
+}

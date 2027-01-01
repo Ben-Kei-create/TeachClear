@@ -43,6 +43,7 @@ class JSONCurriculumDataLoader: CurriculumDataLoaderProtocol {
                       !exercise.question.isEmpty && !exercise.explanation.isEmpty &&
                       exercise.answers.count >= 2 && Set(exercise.answers).count == exercise.answers.count &&
                       exercise.answers.indices.contains(exercise.correctIndex) &&
+                      Set(exercise.misconceptions.keys) == Set(exercise.answers.indices.filter { $0 != exercise.correctIndex }) &&
                       exercise.misconceptions.allSatisfy { key, value in
                           exercise.answers.indices.contains(key) && key != exercise.correctIndex && !value.isEmpty
                       }
