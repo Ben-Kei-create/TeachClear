@@ -93,8 +93,13 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         guard let rule = NumericPracticeRule.catalog[exercise.question],
               let parsed = rule.parse(userMessage.text) else { return nil }
         let isCorrect = rule.isCorrect(parsed)
-        let answer = isCorrect ? correct : parsed.canonical
-        let feedback = isCorrect ? exercise.feedback(for: correct)! :
+        // Decimal/alias variants of an authored distractor deserve the same specific
+        // misconception explanation. Match values exactly, not merely nearby guesses.
+        let matchedDistractor = exercise.answers.enumerated().first { index, option in
+            index != exercise.correctIndex && rule.parse(option)?.value == parsed.value
+        }?.element
+        let answer = isCorrect ? correct : (matchedDistractor ?? parsed.canonical)
+        let feedback = exercise.feedback(for: answer) ??
             "不正解：\(answer)。\n正解：\(correct)。\n" + exercise.explanation
         return PracticeSelection(question: exercise.question, selectedAnswer: answer,
                                  correctAnswer: correct, explanation: feedback)

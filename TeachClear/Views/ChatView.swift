@@ -50,6 +50,7 @@ struct ChatView: View {
 
 struct ChatContentView: View {
     @ObservedObject var viewModel: ChatViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack {
@@ -79,8 +80,10 @@ struct ChatContentView: View {
                     .padding()
                     .onChange(of: viewModel.messages) { _ in
                         if let lastMessage = viewModel.messages.last {
-                            withAnimation {
+                            if reduceMotion {
                                 proxy.scrollTo(lastMessage.id, anchor: .bottom)
+                            } else {
+                                withAnimation { proxy.scrollTo(lastMessage.id, anchor: .bottom) }
                             }
                         }
                     }
@@ -214,20 +217,27 @@ struct MessageView: View {
 struct ChatInputView: View {
     @ObservedObject var viewModel: ChatViewModel
     @State private var inputText: String = ""
+    @FocusState private var inputFocused: Bool
 
     var body: some View {
         HStack(spacing: 16) {
             TextField(viewModel.numericRule.map { "数値と単位（例：1.5 " + $0.unit + "）" } ?? "メッセージを入力...", text: $inputText, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...5)
+                .focused($inputFocused)
+                .accessibilityLabel("解答またはメッセージ")
+                .accessibilityIdentifier("practice.input")
 
             Button(action: {
                 viewModel.sendMessage(text: inputText)
                 inputText = ""
+                inputFocused = false
             }) {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.largeTitle)
             }
+            .accessibilityLabel("送信")
+            .accessibilityIdentifier("practice.send")
             .disabled(viewModel.isAITyping || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding()

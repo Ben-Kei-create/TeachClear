@@ -308,6 +308,24 @@ extension TeachClearTests {
         #expect(acceleration.parse("3 m/s^2")?.value == 3)
     }
 
+    @Test func numericDistractorVariantsPreserveAuthoredMisconception() async throws {
+        let topic = PhysicsLesson(id: "force_composition", title: "力の合成", lessonDescription: nil, initialPrompt: "")
+        let tutor = OfflinePhysicsTutorService(topic: topic)
+        let question = try await tutor.generateResponse(for: [], teacher: .friendly)
+        func reply(_ text: String) -> ChatMessage {
+            .init(id: UUID(), text: text, sender: .student, tag: nil, timestamp: Date(), suggestedReplies: nil)
+        }
+        let choice = try #require(tutor.selection(userMessage: reply("2 N"), previousAIMessage: question))
+        let typed = try #require(tutor.selection(userMessage: reply("2.0 N"), previousAIMessage: question))
+        #expect(!typed.isCorrect)
+        #expect(typed.selectedAnswer == choice.selectedAnswer)
+        #expect(typed.explanation == choice.explanation)
+        #expect(typed.explanation.contains("同方向の力は引き算しません。"))
+        let unrelated = try #require(tutor.selection(userMessage: reply("2.1 N"), previousAIMessage: question))
+        #expect(!unrelated.isCorrect)
+        #expect(!unrelated.explanation.contains("同方向の力は引き算しません。"))
+    }
+
     @Test func numericResponseRetriesWithoutScoringAndCanonicalizesCorrectAnswers() async throws {
         let topic = PhysicsLesson(id: "ohms_law", title: "オームの法則", lessonDescription: nil, initialPrompt: "")
         let tutor = OfflinePhysicsTutorService(topic: topic)

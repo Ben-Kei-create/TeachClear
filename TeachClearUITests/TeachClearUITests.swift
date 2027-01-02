@@ -86,6 +86,35 @@ final class TeachClearUITests: XCTestCase {
     }
 
     @MainActor
+    func testTypedNumericAnswerRetriesWithoutGradingThenShowsFeedback() throws {
+        let app = launchIsolated()
+        let recommendation = app.buttons["home.recommendation.open"]
+        XCTAssertTrue(recommendation.waitForExistence(timeout: 15))
+        recommendation.tap()
+        let start = app.buttons["lesson.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable)
+        start.tap()
+        let input = app.descendants(matching: .any)["practice.input"].firstMatch
+        let send = app.buttons["practice.send"]
+        XCTAssertTrue(app.buttons["practice.showChoices"].waitForExistence(timeout: 15))
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("8 V")
+        send.tap()
+        let retry = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "この入力は採点していません")).firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        let review = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "次回復習：")).firstMatch
+        XCTAssertFalse(review.exists)
+        input.tap()
+        input.typeText("8.0 N")
+        send.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "正解：8 N")).firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testFirstOfflinePracticeShowsFeedbackAndReview() throws {
         let app = launchIsolated()
         let recommendation = app.buttons["home.recommendation.open"]
