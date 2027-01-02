@@ -743,3 +743,17 @@ extension TeachClearTests {
         #expect(store.load(lessonID: "retired") == "旧単元のメモ")
     }
 }
+
+
+extension TeachClearTests {
+    @Test func reasoningPromptsCoverAllGuidesWithoutDuplicatingAssessmentStems() {
+        #expect(Set(ReasoningPrompt.catalog.keys) == Set(LessonGuide.catalog.keys))
+        for (id, prompt) in ReasoningPrompt.catalog {
+            #expect(!prompt.situation.isEmpty)
+            #expect(!prompt.explanation.isEmpty)
+            #expect(prompt.checkpoints.count == 2)
+            #expect(Set(prompt.checkpoints).count == 2)
+            #expect(!(OfflinePhysicsTutorService.questionBank[id] ?? []).contains { $0.question == prompt.situation })
+        }
+    }
+}

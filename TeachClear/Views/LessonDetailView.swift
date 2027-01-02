@@ -95,6 +95,10 @@ struct LessonDetailView: View {
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
 
+                if let prompt = ReasoningPrompt.catalog[lesson.physicsLesson.id] {
+                    ReasoningPromptView(prompt: prompt)
+                }
+
                 Spacer(minLength: 12)
 
                 // Action Buttons
@@ -143,6 +147,36 @@ struct LessonDetailView: View {
                 prerequisiteNames = Dictionary(uniqueKeysWithValues: domains.flatMap(\.units).flatMap(\.lessons).map { ($0.id, $0.title) })
             }
         }
+    }
+}
+
+/// A deliberate think-first reveal. No automatic judgment or progress award.
+struct ReasoningPromptView: View {
+    let prompt: ReasoningPrompt
+    @State private var revealed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("自分の言葉で説明", systemImage: "text.bubble").font(.headline)
+            Text(prompt.situation)
+            Text("まず理由を考え、説明と照らし合わせよう。採点・記録はしません。")
+                .font(.caption).foregroundStyle(.secondary)
+            Button(revealed ? "説明を隠す" : "考え方を確認") { revealed.toggle() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("lesson.reasoning.reveal")
+            if revealed {
+                Text(prompt.explanation)
+                    .accessibilityIdentifier("lesson.reasoning.explanation")
+                Text("自分の説明に含めたか確認").font(.subheadline.bold())
+                ForEach(prompt.checkpoints, id: \.self) { point in
+                    Label(point, systemImage: "circle")
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 }
 
