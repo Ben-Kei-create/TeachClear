@@ -8,7 +8,10 @@ struct NotesService {
         if let guide = LessonGuide.catalog[lesson.id] {
             sections.append("## 学習目標\n" + guide.objective)
             sections.append("## 基本の考え方\n" + guide.principle)
-            if let formula = guide.formula { sections.append("## 関係式\n" + formula) }
+            if let formula = guide.formula {
+                sections.append("## 関係式\n" + formula)
+                if let reading = LessonGuide.formulaReadings[lesson.id] { sections.append("式の意味：" + reading) }
+            }
             sections.append("## 成立条件・注意点\n" + guide.conditions)
         } else if let description = lesson.lessonDescription {
             sections.append("## 概要\n" + description)

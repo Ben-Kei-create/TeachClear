@@ -65,7 +65,12 @@ struct LessonDetailView: View {
                                 .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-                                .accessibilityLabel("関係式：" + formula)
+                                .accessibilityLabel("関係式：" + (LessonGuide.formulaReadings[lesson.physicsLesson.id] ?? formula))
+                                .accessibilityIdentifier("lesson.formula")
+                            if let reading = LessonGuide.formulaReadings[lesson.physicsLesson.id] {
+                                Text(reading).font(.subheadline)
+                                    .accessibilityHidden(true)
+                            }
                         }
                         if let diagrams = ForceDiagram.catalog[lesson.physicsLesson.id] {
                             ForEach(diagrams.indices, id: \.self) { index in

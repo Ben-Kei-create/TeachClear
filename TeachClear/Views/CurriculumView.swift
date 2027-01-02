@@ -105,6 +105,7 @@ struct CurriculumLessonLink: View {
                 Text(topic.title).font(.headline)
                 if let formula = LessonGuide.catalog[topic.id]?.formula {
                     Text(formula).font(.subheadline.monospaced())
+                        .accessibilityLabel("関係式：" + (LessonGuide.formulaReadings[topic.id] ?? formula))
                 }
                 if let description = topic.lessonDescription {
                     Text(description).font(.subheadline).foregroundStyle(.secondary)

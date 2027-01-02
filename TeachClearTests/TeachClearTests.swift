@@ -794,3 +794,16 @@ extension TeachClearTests {
         #expect(PendingPracticeStore(defaults: defaults).resume(topicID: topic.id, questions: questions, attempts: []) == nil)
     }
 }
+
+
+extension TeachClearTests {
+    @Test func everyAuthoredFormulaHasPlainLanguageReading() {
+        let formulaIDs = Set(LessonGuide.catalog.filter { $0.value.formula != nil }.keys)
+        #expect(formulaIDs.count == 14)
+        #expect(Set(LessonGuide.formulaReadings.keys) == formulaIDs)
+        #expect(LessonGuide.formulaReadings.values.allSatisfy { !$0.isEmpty })
+        #expect(LessonGuide.formulaReadings["series_parallel"]?.contains("逆数") == true)
+        #expect(LessonGuide.formulaReadings["work_energy"]?.contains("二乗") == true)
+        #expect(LessonGuide.formulaReadings["friction"]?.contains("以下") == true)
+    }
+}

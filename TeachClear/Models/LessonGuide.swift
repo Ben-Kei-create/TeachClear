@@ -59,6 +59,26 @@ struct LessonGuide {
             formula: "直列 R = R₁ + R₂、並列 1/R = 1/R₁ + 1/R₂", conditions: "理想的な導線とオーム性抵抗を仮定。並列の合成抵抗は最小の枝抵抗より小さくなります。", prerequisites: ["ohms_law"])
     ]
 
+    /// Plain-language readings of the exact authored relationships. These are also
+    /// used by screen readers, so ambiguous superscripts, Greek letters and units
+    /// are not left to pronunciation heuristics.
+    static let formulaReadings: [String: String] = [
+        "force_composition": "合力は、正の向きを決めたうえで二つの力を符号付きで足したものです。力の単位はニュートン。",
+        "force_balance": "物体に働くすべての力のベクトルの和がゼロです。",
+        "action_reaction": "物体AからBへ働く力と、BからAへ働く力は、大きさが等しく向きが逆です。",
+        "displacement_velocity_acceleration": "平均速度は変位を経過時間で割ったもの。平均加速度は速度の変化量を経過時間で割ったもの。単位はそれぞれメートル毎秒、メートル毎秒毎秒。",
+        "newton_second_law": "合力は質量と加速度の積です。単位は合力がニュートン、質量がキログラム、加速度がメートル毎秒毎秒。",
+        "friction": "静止摩擦力の大きさは静止摩擦係数と垂直抗力の積以下。動摩擦力の大きさは動摩擦係数と垂直抗力の積。式中のNは垂直抗力の記号です。",
+        "free_fall": "静止から落下した速さは、重力加速度と経過時間の積です。時間は秒、速さはメートル毎秒。",
+        "work_energy": "仕事は力の大きさ、変位の大きさ、両者のなす角のコサインの積。運動エネルギーは質量と速さの二乗の積の半分。どちらもジュール。",
+        "momentum": "運動量は質量と速度の積。合力が一定のとき運動量の変化は合力と作用時間の積。運動量はキログラムメートル毎秒、力積はニュートン秒。",
+        "energy_conservation": "重力による位置エネルギーは質量、重力加速度、基準からの高さの積。力学的エネルギーが保存される条件では、運動エネルギーと位置エネルギーの和が一定。",
+        "heat_capacity": "熱量は質量、比熱、温度変化の積。質量の単位は比熱とそろえ、温度差はケルビンでもセルシウス度でも同じ値です。",
+        "wave_speed": "波の伝わる速さは振動数と波長の積。振動数は周期の逆数です。単位はそれぞれメートル毎秒、ヘルツ、メートル、秒。",
+        "ohms_law": "電圧は電流と抵抗の積。電圧の単位はボルト、電流はアンペア、抵抗はオーム。",
+        "series_parallel": "直列では合成抵抗が各抵抗の和。並列では合成抵抗の逆数が各抵抗の逆数の和。抵抗の単位はオーム。"
+    ]
+
     /// Prerequisite edges must point to known lessons and cannot form a cycle.
     static func isValid(_ guides: [String: Self], lessonIDs: Set<String>) -> Bool {
         guard Set(guides.keys) == lessonIDs else { return false }
