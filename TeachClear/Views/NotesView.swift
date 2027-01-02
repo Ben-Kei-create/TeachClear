@@ -63,6 +63,63 @@ struct NotesView: View {
     }
 }
 
+/// Local search of actual saved reflections, not generated notes or chat transcripts.
+struct NotebookIndexView: View {
+    @StateObject private var curriculum = CurriculumViewModel()
+    @State private var query = ""
+    @State private var entries: [NotebookEntry] = []
+
+    var body: some View {
+        List {
+            if curriculum.isLoading {
+                ProgressView("単元を読み込み中...")
+            } else if let error = curriculum.errorMessage {
+                Text(error).foregroundStyle(.secondary)
+                Button("再試行") { curriculum.loadCurriculum() }
+            } else if entries.isEmpty {
+                Text("保存したメモはまだありません。各単元の授業ノートからメモを作成できます。")
+                    .accessibilityIdentifier("notebook.empty")
+                NavigationLink("単元を探す", destination: CurriculumView())
+            } else {
+                let matches = NotebookEntry.search(query, entries: entries)
+                if matches.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                } else {
+                    Section("\(matches.count) 件のメモ") {
+                        ForEach(matches) { entry in
+                            NavigationLink(destination: NotesView(lesson: entry.lesson)) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(entry.lesson.title).font(.headline)
+                                    Text(entry.reflection).font(.subheadline)
+                                        .foregroundStyle(.secondary).lineLimit(3)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Section {
+                Text("現在の教材にある単元の保存済みメモを端末内で検索します。自由入力の会話は含めません。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("保存したノート")
+        .searchable(text: $query, prompt: "単元名・メモの内容を検索")
+        .onAppear {
+            reloadEntries()
+            if curriculum.domains.isEmpty { curriculum.loadCurriculum() }
+        }
+        .onChange(of: curriculum.domains.flatMap(\.units).flatMap(\.lessons)) { _, _ in
+            reloadEntries()
+        }
+    }
+
+    private func reloadEntries() {
+        let topics = curriculum.domains.flatMap(\.units).flatMap(\.lessons)
+        entries = NotebookEntry.entries(topics: topics, store: NoteDraftStore())
+    }
+}
+
 struct NotesView_Previews: PreviewProvider {
     static var previews: some View {
         NavigationView { NotesView(lesson: MockData.initialLessons[0].physicsLesson) }

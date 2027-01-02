@@ -82,6 +82,14 @@ struct HomeContentView: View {
                     }
                 }
 
+                NavigationLink(destination: NotebookIndexView()) {
+                    Label("保存したノートを探す", systemImage: "book.closed")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .padding(.horizontal)
+                .accessibilityIdentifier("home.notebook.open")
+
                 // Review Section
                 VStack(alignment: .leading, spacing: 16) {
                     Text("復習が必要なレッスン")

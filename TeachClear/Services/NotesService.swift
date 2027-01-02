@@ -47,3 +47,29 @@ struct NoteDraftStore {
         else { defaults.set(text, forKey: key(lessonID)) }
     }
 }
+
+
+/// Only explicitly written, nonblank local drafts from the current curriculum.
+struct NotebookEntry: Identifiable {
+    let lesson: PhysicsLesson
+    let reflection: String
+    var id: String { lesson.id }
+
+    static func entries(topics: [PhysicsLesson], store: NoteDraftStore) -> [Self] {
+        var seen = Set<String>()
+        return topics.compactMap { topic in
+            guard seen.insert(topic.id).inserted else { return nil }
+            let draft = store.load(lessonID: topic.id)
+            guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return Self(lesson: topic, reflection: draft)
+        }
+    }
+
+    static func search(_ query: String, entries: [Self]) -> [Self] {
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return entries.filter { entry in
+            let index = entry.lesson.title + "\n" + entry.reflection
+            return terms.allSatisfy { index.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil }
+        }
+    }
+}

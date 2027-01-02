@@ -83,6 +83,11 @@ final class TeachClearUITests: XCTestCase {
         XCTAssertTrue(app.switches["リマインダー通知"].waitForExistence(timeout: 10))
         app.buttons["tab.home"].tap()
         XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 10))
+        let notebook = app.buttons["home.notebook.open"]
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !notebook.isHittable { app.swipeUp() }
+        notebook.tap()
+        XCTAssertTrue(app.navigationBars["保存したノート"].waitForExistence(timeout: 10))
     }
 
     @MainActor

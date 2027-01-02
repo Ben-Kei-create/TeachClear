@@ -719,3 +719,27 @@ extension TeachClearTests {
         #expect(Set(ForceDiagram.catalog.keys).isSubset(of: Set(LessonGuide.catalog.keys)))
     }
 }
+
+
+extension TeachClearTests {
+    @Test func notebookSearchIndexesOnlyKnownNonblankDrafts() throws {
+        let suite = "teachclear.tests.notebook." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = NoteDraftStore(defaults: defaults)
+        let force = PhysicsLesson(id: "force", title: "力の合成", lessonDescription: nil, initialPrompt: "")
+        let wave = PhysicsLesson(id: "wave", title: "波の速さ", lessonDescription: nil, initialPrompt: "")
+        let heat = PhysicsLesson(id: "heat", title: "熱", lessonDescription: nil, initialPrompt: "")
+        store.save("３ N と５ Nの合力を考える", lessonID: force.id)
+        store.save("波長と振動数", lessonID: wave.id)
+        store.save("  \n ", lessonID: heat.id)
+        store.save("旧単元のメモ", lessonID: "retired")
+        let entries = NotebookEntry.entries(topics: [force, wave, heat, force], store: store)
+        #expect(entries.map(\.id) == ["force", "wave"])
+        #expect(NotebookEntry.search("力 3 n", entries: entries).map(\.id) == ["force"])
+        #expect(NotebookEntry.search("振動数", entries: entries).map(\.id) == ["wave"])
+        #expect(NotebookEntry.search("  ", entries: entries).count == 2)
+        #expect(NotebookEntry.search("旧単元", entries: entries).isEmpty)
+        #expect(store.load(lessonID: "retired") == "旧単元のメモ")
+    }
+}
