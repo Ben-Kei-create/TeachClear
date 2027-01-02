@@ -80,3 +80,31 @@ struct LessonGuide {
         return lessonIDs.allSatisfy { visit($0) }
     }
 }
+
+
+/// One-dimensional worked diagrams. Positive values point right; arrow lengths use
+/// the same linear scale for the two forces and their resultant within each example.
+struct ForceDiagram {
+    let title: String
+    let first: Int
+    let second: Int
+    let explanation: String
+    var resultant: Int { first + second }
+    var scale: Int { max(1, abs(first), abs(second), abs(resultant)) }
+
+    static let catalog: [String: [Self]] = [
+        "force_composition": [
+            .init(title: "逆向きの力", first: -2, second: 6,
+                  explanation: "右を正とすると −2 + 6 = 4 N。合力は右向き。")
+        ],
+        "force_balance": [
+            .init(title: "つり合う水平力", first: -5, second: 5,
+                  explanation: "−5 + 5 = 0 N。水平の合力がゼロなら水平加速度もゼロです。")
+        ]
+    ]
+
+    func directionText(_ value: Int) -> String {
+        if value == 0 { return "0 N（向きなし）" }
+        return "\(abs(value)) N（" + (value > 0 ? "右向き" : "左向き") + "）"
+    }
+}

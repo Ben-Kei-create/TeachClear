@@ -91,6 +91,12 @@ final class TeachClearUITests: XCTestCase {
         let recommendation = app.buttons["home.recommendation.open"]
         XCTAssertTrue(recommendation.waitForExistence(timeout: 15))
         recommendation.tap()
+        let diagram = app.descendants(matching: .any)["lesson.forceDiagram"].firstMatch
+        for _ in 0..<4 where !diagram.exists { app.swipeUp() }
+        XCTAssertTrue(diagram.waitForExistence(timeout: 10))
+        let result = app.staticTexts["合力：4 N（右向き）"]
+        for _ in 0..<3 where !result.exists { app.swipeUp() }
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
         let start = app.buttons["lesson.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         for _ in 0..<5 where !start.isHittable { app.swipeUp() }

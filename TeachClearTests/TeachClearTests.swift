@@ -704,3 +704,18 @@ extension TeachClearTests {
         #expect(temperature.parse("40 °C")?.value == 40)
     }
 }
+
+
+extension TeachClearTests {
+    @Test func forceDiagramUsesSignedResultantsAndSharedScale() throws {
+        let composition = try #require(ForceDiagram.catalog["force_composition"]?.first)
+        #expect(composition.resultant == 4)
+        #expect(composition.scale == 6)
+        #expect(composition.directionText(composition.first).contains("左向き"))
+        #expect(composition.directionText(composition.resultant).contains("右向き"))
+        let balance = try #require(ForceDiagram.catalog["force_balance"]?.first)
+        #expect(balance.resultant == 0)
+        #expect(balance.directionText(0) == "0 N（向きなし）")
+        #expect(Set(ForceDiagram.catalog.keys).isSubset(of: Set(LessonGuide.catalog.keys)))
+    }
+}

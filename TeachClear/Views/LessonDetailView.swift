@@ -67,6 +67,11 @@ struct LessonDetailView: View {
                                 .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
                                 .accessibilityLabel("関係式：" + formula)
                         }
+                        if let diagrams = ForceDiagram.catalog[lesson.physicsLesson.id] {
+                            ForEach(diagrams.indices, id: \.self) { index in
+                                ForceDiagramView(diagram: diagrams[index])
+                            }
+                        }
                         Text("成立条件・注意点").font(.headline)
                         Text(guide.conditions).foregroundStyle(.secondary)
                         if !guide.prerequisites.isEmpty {
@@ -137,6 +142,58 @@ struct LessonDetailView: View {
             if let domains = try? await JSONCurriculumDataLoader().loadCurriculum() {
                 prerequisiteNames = Dictionary(uniqueKeysWithValues: domains.flatMap(\.units).flatMap(\.lessons).map { ($0.id, $0.title) })
             }
+        }
+    }
+}
+
+/// Labels remain readable at large text sizes; arrow geometry is decorative.
+struct ForceDiagramView: View {
+    let diagram: ForceDiagram
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("図で考える", systemImage: "arrow.left.and.right").font(.headline)
+                .accessibilityIdentifier("lesson.forceDiagram")
+            Text(diagram.title).font(.subheadline.bold())
+            Text("同じ物体の水平力。右を正とした模式図です。")
+                .font(.caption).foregroundStyle(.secondary)
+            forceRow("力1", value: diagram.first)
+            forceRow("力2", value: diagram.second)
+            Divider()
+            forceRow("合力", value: diagram.resultant)
+            Text(diagram.explanation).font(.caption)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func forceRow(_ title: String, value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title + "：" + diagram.directionText(value)).font(.caption)
+            GeometryReader { proxy in
+                // All arrows originate at the same horizontal reference point.
+                let center = proxy.size.width / 2
+                let length = max(0, center - 5) * CGFloat(abs(value)) / CGFloat(diagram.scale)
+                Path { path in
+                    if value != 0 {
+                        let sign: CGFloat = value > 0 ? 1 : -1
+                        let end = center + sign * length
+                        path.move(to: CGPoint(x: center, y: 10))
+                        path.addLine(to: CGPoint(x: end, y: 10))
+                        let head = min(length, 6)
+                        path.move(to: CGPoint(x: end - sign * head, y: 5))
+                        path.addLine(to: CGPoint(x: end, y: 10))
+                        path.addLine(to: CGPoint(x: end - sign * head, y: 15))
+                    }
+                }
+                .stroke(Color.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .overlay(alignment: .center) {
+                    Circle().fill(Color.primary).frame(width: 4, height: 4)
+                }
+            }
+            .frame(height: 20)
+            .accessibilityHidden(true)
         }
     }
 }
