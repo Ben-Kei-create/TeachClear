@@ -106,20 +106,6 @@ struct LessonDetailView: View {
 
                 Spacer(minLength: 12)
 
-                // Action Buttons
-                // This should navigate to the ChatView
-                NavigationLink(destination: ChatView(lesson: lesson)) {
-                    Text("レッスンを開始")
-                        .fontWeight(.bold)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.accentColor)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-                }
-
-                .accessibilityIdentifier("lesson.start")
-
                 NavigationLink(destination: NotesView(lesson: lesson.physicsLesson)) {
                     Label("授業ノートを開く", systemImage: "book.closed")
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -132,6 +118,22 @@ struct LessonDetailView: View {
 
             }
             .padding()
+        }
+        // Keep practice reachable while reading the guide or returning from a
+        // question. Safe-area inset reserves layout space instead of overlaying text.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            NavigationLink(destination: ChatView(lesson: lesson)) {
+                Label("レッスンを開始", systemImage: "arrow.right.circle.fill")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("lesson.start")
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial)
         }
         .navigationTitle(lesson.physicsLesson.title) // Changed from lesson.name
         .navigationBarTitleDisplayMode(.inline)

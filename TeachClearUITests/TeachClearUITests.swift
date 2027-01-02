@@ -96,6 +96,9 @@ final class TeachClearUITests: XCTestCase {
         let recommendation = app.buttons["home.recommendation.open"]
         XCTAssertTrue(recommendation.waitForExistence(timeout: 15))
         recommendation.tap()
+        let stickyStart = app.buttons["lesson.start"]
+        XCTAssertTrue(stickyStart.waitForExistence(timeout: 10))
+        XCTAssertTrue(stickyStart.isHittable, "Practice must be reachable before scrolling the guide")
         let formula = app.staticTexts["lesson.formula"]
         for _ in 0..<4 where !formula.exists { app.swipeUp() }
         XCTAssertTrue(formula.waitForExistence(timeout: 10))
@@ -124,7 +127,7 @@ final class TeachClearUITests: XCTestCase {
         XCTAssertTrue(app.buttons["practice.showChoices"].waitForExistence(timeout: 15))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 10))
-        for _ in 0..<5 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable, "Practice must remain reachable after returning from a question")
         start.tap()
         XCTAssertTrue(app.descendants(matching: .any)["practice.resumed"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(input.waitForExistence(timeout: 10))
