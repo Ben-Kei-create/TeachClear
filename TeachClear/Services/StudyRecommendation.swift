@@ -67,3 +67,30 @@ struct DailyPracticeCount: Identifiable, Equatable {
         }
     }
 }
+
+
+/// Activity is derived from dated, graded answers only. A day with multiple
+/// answers counts once as an active day, not as an inferred study session.
+struct WeeklyPracticeSummary: Equatable {
+    struct Evidence {
+        let date: Date
+        let topicID: String
+        let correct: Bool
+    }
+
+    let days: [DailyPracticeCount]
+    let correctAnswers: Int
+    let topics: Int
+    var answers: Int { days.reduce(0) { $0 + $1.attempts } }
+    var activeDays: Int { days.filter { $0.attempts > 0 }.count }
+    var accuracy: Double? { answers > 0 ? Double(correctAnswers) / Double(answers) : nil }
+
+    static func make(evidence: [Evidence], now: Date = Date(), calendar: Calendar = .current) -> Self {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let valid = evidence.filter { $0.date >= start && $0.date <= now }
+        return Self(days: DailyPracticeCount.recentWeek(dates: valid.map(\.date), now: now, calendar: calendar),
+                    correctAnswers: valid.filter(\.correct).count,
+                    topics: Set(valid.map(\.topicID)).count)
+    }
+}

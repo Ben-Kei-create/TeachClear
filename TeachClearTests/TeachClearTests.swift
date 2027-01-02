@@ -807,3 +807,31 @@ extension TeachClearTests {
         #expect(LessonGuide.formulaReadings["friction"]?.contains("以下") == true)
     }
 }
+
+
+extension TeachClearTests {
+    @Test func weeklySummaryCountsActiveDaysAndRealGradedEvidenceOnly() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12)))
+        let first = try #require(calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)))
+        let evidence: [WeeklyPracticeSummary.Evidence] = [
+            .init(date: first, topicID: "force", correct: true),
+            .init(date: first.addingTimeInterval(60), topicID: "force", correct: false),
+            .init(date: now, topicID: "wave", correct: true),
+            .init(date: first.addingTimeInterval(-1), topicID: "too-old", correct: true),
+            .init(date: now.addingTimeInterval(1), topicID: "future", correct: true)
+        ]
+        let week = WeeklyPracticeSummary.make(evidence: evidence, now: now, calendar: calendar)
+        #expect(week.days.count == 7)
+        #expect(week.answers == 3)
+        #expect(week.correctAnswers == 2)
+        #expect(week.activeDays == 2)
+        #expect(week.topics == 2)
+        #expect(week.accuracy == 2.0 / 3.0)
+        let empty = WeeklyPracticeSummary.make(evidence: [], now: now, calendar: calendar)
+        #expect(empty.answers == 0)
+        #expect(empty.activeDays == 0)
+        #expect(empty.accuracy == nil)
+    }
+}

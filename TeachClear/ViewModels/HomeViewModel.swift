@@ -10,7 +10,7 @@ class HomeViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published private(set) var recommendation: StudyRecommendation?
     @Published private(set) var recommendedLesson: LessonData?
-    @Published private(set) var recentWeek: [DailyPracticeCount] = []
+    @Published private(set) var weeklyPractice: WeeklyPracticeSummary?
 
     private let reminderScheduler: ReminderScheduler
     private let curriculumDataLoader: CurriculumDataLoaderProtocol
@@ -96,13 +96,15 @@ class HomeViewModel: ObservableObject {
                 let descriptor = FetchDescriptor<PracticeAttempt>(predicate: #Predicate {
                     $0.answeredAt >= start && $0.answeredAt <= now
                 })
-                recentWeek = DailyPracticeCount.recentWeek(dates: try modelContext.fetch(descriptor).map(\.answeredAt), now: now)
+                weeklyPractice = WeeklyPracticeSummary.make(evidence: try modelContext.fetch(descriptor).map {
+                    .init(date: $0.answeredAt, topicID: $0.topicID, correct: $0.isCorrect)
+                }, now: now)
                 self.errorMessage = nil
             } catch {
                 modelContext.rollback()
                 recommendation = nil
                 recommendedLesson = nil
-                recentWeek = []
+                weeklyPractice = nil
                 self.errorMessage = error.localizedDescription
                 print("Error loading lessons: \(error)")
             }

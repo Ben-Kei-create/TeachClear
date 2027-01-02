@@ -56,17 +56,26 @@ struct HomeContentView: View {
                         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
                         .padding(.horizontal)
                     }
-                    if !viewModel.recentWeek.isEmpty {
+                    if let week = viewModel.weeklyPractice {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("最近7日間の確認問題").font(.headline)
-                            Text("\(viewModel.recentWeek.reduce(0) { $0 + $1.attempts }) 問").font(.title2.bold())
+                            Text("\(week.answers) 問").font(.title2.bold())
+                            Text("回答した日：\(week.activeDays) / 7日")
+                                .font(.subheadline)
+                                .accessibilityIdentifier("home.week.activeDays")
+                            Text("正解：\(week.correctAnswers) / \(week.answers) 問  ・  回答した単元：\(week.topics)")
+                                .font(.subheadline)
+                                .accessibilityIdentifier("home.week.results")
+                            if week.accuracy == nil {
+                                Text("まだ個別の回答記録がありません。").font(.caption).foregroundStyle(.secondary)
+                            }
                             HStack(alignment: .bottom, spacing: 6) {
-                                ForEach(viewModel.recentWeek) { day in
+                                ForEach(week.days) { day in
                                     VStack(spacing: 4) {
                                         Text("\(day.attempts)").font(.caption2)
                                         RoundedRectangle(cornerRadius: 4)
                                             .fill(Color.accentColor.opacity(day.attempts == 0 ? 0.15 : 0.85))
-                                            .frame(height: max(3, CGFloat(day.attempts) / CGFloat(max(1, viewModel.recentWeek.map(\.attempts).max() ?? 1)) * 46))
+                                            .frame(height: max(3, CGFloat(day.attempts) / CGFloat(max(1, week.days.map(\.attempts).max() ?? 1)) * 46))
                                         Text(day.day.formatted(.dateTime.day())).font(.caption2)
                                     }
                                     .frame(maxWidth: .infinity)
@@ -74,7 +83,7 @@ struct HomeContentView: View {
                                     .accessibilityLabel("\(day.day.formatted(date: .abbreviated, time: .omitted))、\(day.attempts) 問")
                                 }
                             }
-                            Text("個別の回答記録が残っている問題だけを集計しています。").font(.caption).foregroundStyle(.secondary)
+                            Text("個別の採点記録だけを集計。繰り返し解答も含み、学習時間・セッション数・習熟度ではありません。").font(.caption).foregroundStyle(.secondary)
                         }
                         .padding()
                         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))

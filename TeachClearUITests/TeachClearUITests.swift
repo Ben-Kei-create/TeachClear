@@ -84,8 +84,9 @@ final class TeachClearUITests: XCTestCase {
         app.buttons["tab.home"].tap()
         XCTAssertTrue(app.buttons["home.recommendation.open"].waitForExistence(timeout: 10))
         let notebook = app.buttons["home.notebook.open"]
+        for _ in 0..<4 where !notebook.isHittable { app.swipeUp() }
         XCTAssertTrue(notebook.waitForExistence(timeout: 10))
-        for _ in 0..<3 where !notebook.isHittable { app.swipeUp() }
+        XCTAssertTrue(notebook.isHittable)
         notebook.tap()
         XCTAssertTrue(app.navigationBars["保存したノート"].waitForExistence(timeout: 10))
     }
@@ -167,5 +168,16 @@ final class TeachClearUITests: XCTestCase {
         XCTAssertTrue(feedback.waitForExistence(timeout: 15))
         let nextReview = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "次回復習：")).firstMatch
         XCTAssertTrue(nextReview.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["lesson.start"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        let days = app.staticTexts["home.week.activeDays"]
+        for _ in 0..<4 where !days.exists { app.swipeUp() }
+        XCTAssertTrue(days.waitForExistence(timeout: 15))
+        XCTAssertTrue(days.label.contains("1 / 7日"))
+        let results = app.staticTexts["home.week.results"]
+        for _ in 0..<3 where !results.exists { app.swipeUp() }
+        XCTAssertTrue(results.waitForExistence(timeout: 10))
+        XCTAssertTrue(results.label.contains("1 / 1 問"))
     }
 }
