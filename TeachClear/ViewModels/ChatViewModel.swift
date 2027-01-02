@@ -109,11 +109,67 @@ final class OfflinePhysicsTutorService: AIServiceProtocol {
         selection(userMessage: userMessage, previousAIMessage: previousAIMessage)?.isCorrect
     }
 
+    func question(for message: ChatMessage) -> String? { match(message)?.question }
+
     func numericRule(for message: ChatMessage) -> NumericPracticeRule? {
         guard let exercise = match(message) else { return nil }
         return NumericPracticeRule.catalog[exercise.question]
     }
 
+}
+
+/// Stores only the shipped question stem and presentation time, never learner text.
+@MainActor
+final class PendingPracticeStore {
+    struct Marker: Codable {
+        let question: String
+        let presentedAt: Date
+    }
+
+    static let live: PendingPracticeStore = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--teachclear-ui-test") {
+            return PendingPracticeStore(defaults: nil)
+        }
+        #endif
+        return PendingPracticeStore(defaults: .standard)
+    }()
+
+    private let defaults: UserDefaults?
+    private let key = "teachclear.pendingPractice.v1"
+    private var markers: [String: Marker]
+
+    init(defaults: UserDefaults?) {
+        self.defaults = defaults
+        markers = defaults?.data(forKey: key).flatMap {
+            try? JSONDecoder().decode([String: Marker].self, from: $0)
+        } ?? [:]
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(markers) { defaults?.set(data, forKey: key) }
+    }
+
+    func mark(topicID: String, question: String, now: Date = Date()) {
+        markers[topicID] = Marker(question: question, presentedAt: now)
+        persist()
+    }
+
+    func clear(topicID: String, question: String) {
+        guard markers[topicID]?.question == question else { return }
+        markers.removeValue(forKey: topicID)
+        persist()
+    }
+
+    func clearAll() { markers.removeAll(); persist() }
+
+    func resume(topicID: String, questions: [String], attempts: [PracticeAttempt]) -> String? {
+        guard let marker = markers[topicID], questions.contains(marker.question),
+              !attempts.contains(where: {
+                  $0.topicID == topicID && $0.question == marker.question && $0.answeredAt >= marker.presentedAt
+              }) else { return nil }
+        return marker.question
+    }
 }
 
 // --- ChatViewModel ---
@@ -133,6 +189,8 @@ class ChatViewModel: ObservableObject {
     private let cardService: CardServiceProtocol
     
     private let assessment: LearningAssessment
+    private let pendingStore: PendingPracticeStore?
+    private(set) var resumedPendingQuestion = false
     private let reminderScheduler = ReminderSchedulerImpl()
 
     init(topic: PhysicsLesson,
@@ -141,9 +199,11 @@ class ChatViewModel: ObservableObject {
          persistenceService: PersistenceServiceProtocol? = nil,
          cardService: CardServiceProtocol? = nil,
          modelContext: ModelContext,
-         preferredQuestion: String? = nil) async throws {
+         preferredQuestion: String? = nil,
+         pendingStore: PendingPracticeStore? = nil) async throws {
         self.topic = topic
         self.teacher = teacher
+        self.pendingStore = pendingStore
         // Initialize services with modelContext
         let storage = persistenceService ?? SwiftDataPersistenceService(modelContext: modelContext)
         self.persistenceService = storage
@@ -161,6 +221,11 @@ class ChatViewModel: ObservableObject {
                                                                   attempts: attempts, fallback: startingIndex)
         if let preferredQuestion, let index = questions.firstIndex(where: { $0.question == preferredQuestion }) {
             startingIndex = index
+        } else if aiService == nil, let pending = pendingStore?.resume(topicID: topicID,
+                     questions: questions.map(\.question), attempts: attempts),
+                  let index = questions.firstIndex(where: { $0.question == pending }) {
+            startingIndex = index
+            resumedPendingQuestion = true
         }
         self.aiService = aiService ?? OfflinePhysicsTutorService(topic: topic, startingIndex: startingIndex)
         sessionCorrectRate = previous?.score ?? 0
@@ -183,6 +248,7 @@ class ChatViewModel: ObservableObject {
                 let initialPrompt = ChatMessage(id: UUID(), text: teacher.personaPrompt + topic.initialPrompt, sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil)
                 let aiResponse = try await aiService.generateResponse(for: [initialPrompt], teacher: teacher)
                 messages.append(aiResponse)
+                rememberQuestion(aiResponse)
             } catch {
                 messages.append(ChatMessage(id: UUID(), text: "エラー: \(error.localizedDescription)", sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
             }
@@ -227,6 +293,7 @@ class ChatViewModel: ObservableObject {
                     let correct = selection.isCorrect
                     do {
                         let saved = try assessment.record(topic: topic, correct: correct, selection: selection)
+                        pendingStore?.clear(topicID: topic.id, question: selection.question)
                         sessionCorrectRate = saved.result.score
                         let reminderID = "teachclear.review.\(saved.lesson.id)"
                         reminderScheduler.cancelReminder(identifier: reminderID)
@@ -252,12 +319,19 @@ class ChatViewModel: ObservableObject {
                 }
                 
                 messages.append(aiResponse)
+                rememberQuestion(aiResponse)
             } catch {
                 messages.append(ChatMessage(id: UUID(), text: "エラー: \(error.localizedDescription)", sender: .system, tag: nil, timestamp: Date(), suggestedReplies: nil))
             }
             isAITyping = false
             generateSuggestedQuestions()
         }
+    }
+
+    private func rememberQuestion(_ response: ChatMessage) {
+        guard let service = aiService as? OfflinePhysicsTutorService,
+              let question = service.question(for: response) else { return }
+        pendingStore?.mark(topicID: topic.id, question: question)
     }
 
     private func generateSuggestedQuestions() {

@@ -137,6 +137,7 @@ class HomeViewModel: ObservableObject {
             return
         }
         
+        PendingPracticeStore.live.clearAll()
         // Reload lessons from curriculum data loader
         loadLessons()
         // Cancel all notifications when resetting progress

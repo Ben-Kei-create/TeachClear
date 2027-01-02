@@ -118,6 +118,11 @@ final class TeachClearUITests: XCTestCase {
         let input = app.descendants(matching: .any)["practice.input"].firstMatch
         let send = app.buttons["practice.send"]
         XCTAssertTrue(app.buttons["practice.showChoices"].waitForExistence(timeout: 15))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        for _ in 0..<5 where !start.isHittable { app.swipeUp() }
+        start.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["practice.resumed"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(input.waitForExistence(timeout: 10))
         input.tap()
         input.typeText("8 V")

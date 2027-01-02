@@ -37,7 +37,8 @@ struct ChatView: View {
                     topic: lesson.physicsLesson,
                     teacher: Teacher(rawValue: selectedTeacher) ?? .friendly,
                     modelContext: modelContext,
-                    preferredQuestion: preferredQuestion)
+                    preferredQuestion: preferredQuestion,
+                    pendingStore: .live)
                 guard !Task.isCancelled else { return }
                 viewModel = model
             } catch {
@@ -66,6 +67,11 @@ struct ChatContentView: View {
             if viewModel.isOfflinePractice {
                 Label("端末内の練習教材（AI通信なし）", systemImage: "book")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if viewModel.resumedPendingQuestion {
+                Label("前回の未回答問題から再開", systemImage: "arrow.counterclockwise")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("practice.resumed")
             }
             ScrollView {
                 ScrollViewReader { proxy in

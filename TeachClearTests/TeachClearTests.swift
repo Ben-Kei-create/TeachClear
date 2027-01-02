@@ -757,3 +757,40 @@ extension TeachClearTests {
         }
     }
 }
+
+
+extension TeachClearTests {
+    @MainActor @Test func pendingPracticeResumesOnlyUnansweredKnownQuestion() async throws {
+        let suite = "teachclear.tests.pending." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let topic = PhysicsLesson(id: "force_composition", title: "力の合成", lessonDescription: nil, initialPrompt: "")
+        let questions = try #require(OfflinePhysicsTutorService.questionBank[topic.id]).map(\.question)
+        let store = PendingPracticeStore(defaults: defaults)
+        let now = Date()
+        store.mark(topicID: topic.id, question: questions[1], now: now)
+        let reopened = PendingPracticeStore(defaults: defaults)
+        #expect(reopened.resume(topicID: topic.id, questions: questions, attempts: []) == questions[1])
+        let attempt = PracticeAttempt(topicID: topic.id, question: questions[1], selectedAnswer: "4 N", correctAnswer: "4 N", explanation: "", isCorrect: true, answeredAt: now)
+        #expect(reopened.resume(topicID: topic.id, questions: questions, attempts: [attempt]) == nil)
+        #expect(reopened.resume(topicID: topic.id, questions: [questions[0]], attempts: []) == nil)
+        let container = try StoreBootstrap.makeContainer(inMemory: true)
+        let model = try await ChatViewModel(topic: topic, teacher: .friendly,
+            modelContext: container.mainContext, pendingStore: reopened)
+        #expect(model.resumedPendingQuestion)
+        model.startLesson()
+        for _ in 0..<100 where model.messages.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.messages.first?.text.contains(questions[1]) == true)
+        #expect(try container.mainContext.fetch(FetchDescriptor<PracticeAttempt>()).isEmpty)
+        let explicit = try await ChatViewModel(topic: topic, teacher: .friendly,
+            modelContext: container.mainContext, preferredQuestion: questions[2], pendingStore: reopened)
+        #expect(!explicit.resumedPendingQuestion)
+        explicit.startLesson()
+        for _ in 0..<100 where explicit.messages.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(explicit.messages.first?.text.contains(questions[2]) == true)
+        reopened.clear(topicID: topic.id, question: questions[1])
+        #expect(reopened.resume(topicID: topic.id, questions: questions, attempts: []) == questions[2])
+        reopened.clearAll()
+        #expect(PendingPracticeStore(defaults: defaults).resume(topicID: topic.id, questions: questions, attempts: []) == nil)
+    }
+}
